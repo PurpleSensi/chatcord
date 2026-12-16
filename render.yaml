@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: chatcord
+    runtime: docker
+    plan: free
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: HTTPS
+        value: '1'

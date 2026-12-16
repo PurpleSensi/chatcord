@@ -1,0 +1,8 @@
+CHATCORD — BETA PARA RENDER + NEON
+1. Crie um projeto gratuito em https://neon.com/ e copie a connection string PostgreSQL (SSL habilitado).
+2. Crie um repositório privado no GitHub e envie o conteúdo extraído deste ZIP, incluindo public/ e Dockerfile. Nunca envie credenciais.
+3. Render > New > Web Service > GitHub > selecione o repositório > Docker > Free.
+4. Environment: DATABASE_URL (connection string Neon), ADMIN_EMAIL (seu e-mail), ADMIN_PASSWORD (senha exclusiva de 16+ caracteres), HTTPS=1.
+5. Deploy. O endereço RENDER_EXTERNAL_URL é usado automaticamente. Após criar a conta administrativa e testar o login, remova ADMIN_PASSWORD das variáveis e faça novo deploy.
+6. Teste duas contas em aparelhos diferentes, convites, mensagens e reinício do serviço. Não use dados sensíveis.
+LIMITES: beta sem auditoria, sem teste integrado PostgreSQL, sem recuperação por e-mail, anexos desativados em produção, sem migração de dados SQLite existentes. Chamadas não testadas. Não inclui EXE/APK. Banco externo persiste entre reinícios, sujeito às regras e quotas Neon. O Render gratuito pode dormir. Faça backups. O adaptador síncrono bloqueia o servidor durante consultas e serve apenas para testes pequenos.

@@ -1,0 +1,35 @@
+CHATCORD COM SERVIDOR (backend de verdade)
+==========================================
+Requisitos: Node.js 22.13 ou superior (nodejs.org).
+
+RODAR NO SEU COMPUTADOR
+  1. Abra um terminal nesta pasta.
+  2. npm install
+  3. npm start
+  4. Abra http://localhost:3000
+  A primeira conta cadastrada vira administradora da plataforma (menu Configurações > Painel da plataforma).
+
+O QUE JÁ É REAL
+  - Cadastro, login com senha criptografada (scrypt), sessão por cookie protegido, "permanecer conectado", sair, trocar senha, excluir conta.
+  - Recuperar senha e confirmar e-mail (os links aparecem no terminal; veja "E-mail" abaixo).
+  - Banco SQLite (arquivo data.db) com usuários, servidores, canais, membros, mensagens, convites, banimentos e denúncias.
+  - Perfil: nome de exibição, bio, status, presença (online, ausente, ocupado), cor, foto e banner (PNG, JPG, GIF animado), ocultar status online.
+  - Servidores: criar, ícone, banner, descrição, canais de texto e voz com categorias, convites, cargos (dono, administrador, moderador, membro), expulsar, banir, transferir propriedade.
+  - Mensagens em tempo real por WebSocket, com envio de imagens e apagar mensagens.
+  - Chamadas por WebRTC: voz, câmera, compartilhar tela, quem está falando, escolha de microfone e câmera.
+  - Painel da plataforma: estatísticas, usuários (suspender e reativar), servidores (excluir), denúncias.
+
+COLOCAR NA INTERNET (necessário para outras pessoas usarem)
+  - Hospede em um serviço que rode Node.js (Render, Railway, Fly.io ou uma VPS). Defina as variáveis:
+      PORT (o serviço costuma definir), BASE_URL=https://seu-endereco, HTTPS=1
+  - Use HTTPS: sem ele o navegador bloqueia microfone, câmera e tela fora do localhost.
+  - Guarde data.db e a pasta uploads em disco persistente.
+  - Chamadas atrás de redes restritas podem precisar de um servidor TURN (ex.: coturn) em ICE no public/index.html.
+
+E-MAIL
+  Ainda não há envio de e-mail. A função mail() em server.js só imprime os links no terminal.
+  Para enviar de verdade, instale nodemailer e troque o corpo dessa função pelos dados do seu SMTP.
+
+AINDA NÃO FEITO
+  Amigos e mensagens privadas, envio de arquivos que não sejam imagens, cargos personalizados com permissões individuais por cargo,
+  bloqueio de usuários e quem pode enviar mensagem, notificações. Chamadas em grupo usam conexão direta entre todos (boa até cerca de 6 pessoas).

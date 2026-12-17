@@ -133,7 +133,28 @@ function saveMessage(uid,m){rate(uid,'msg',8,1e4);const c=chan(m.cid);if(!roleOf
  const out=one(MSG+' where m.id=?',id);push(c.sid,{t:'msg',m:out});return out;
 }
 route('POST','/api/channels/:id/messages',({u,p,b})=>saveMessage(need(u).id,{...b,cid:+p.id}));
-route('GET','/api/config',()=>{let ice=[{urls:'stun:stun.l.google.com:19302'}];try{if(process.env.ICE_SERVERS)ice=JSON.parse(process.env.ICE_SERVERS)}catch{}return{ice}});
+// TURN credentials are issued for authenticated users only, on demand, and never cached.
+const defaultIce=[{urls:'stun:stun.cloudflare.com:3478'},{urls:'stun:stun.l.google.com:19302'}];
+route('GET','/api/config',async({u})=>{
+ need(u);rate(u.id,'ice',15,6e4);
+ const keyId=process.env.TURN_KEY_ID,keySecret=process.env.TURN_KEY_API_TOKEN;
+ if(keyId&&keySecret){
+  try{
+   const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),8000);
+   let response;
+   try{response=await fetch('https://rtc.live.cloudflare.com/v1/turn/keys/'+encodeURIComponent(keyId)+'/credentials/generate-ice-servers',{
+    method:'POST',headers:{'Authorization':'Bearer '+keySecret,'Content-Type':'application/json'},
+    body:JSON.stringify({ttl:3600}),signal:controller.signal});}finally{clearTimeout(timer)}
+   if(!response.ok)throw Error('TURN provider HTTP '+response.status);
+   const data=await response.json();
+   if(!Array.isArray(data.iceServers)||!data.iceServers.some(x=>x.username&&x.credential))throw Error('TURN credentials invalid');
+   return{ice:data.iceServers,turn:true,ttl:3600};
+  }catch(e){console.warn('[TURN] Temporary credential generation failed:',e.message);return{ice:defaultIce,turn:false,warning:'Servidor TURN indisponível no momento.'}}
+ }
+ let ice=defaultIce;
+ try{const custom=JSON.parse(process.env.ICE_SERVERS||'null');if(Array.isArray(custom)&&custom.length)ice=custom.slice(0,8)}catch(e){console.warn('[TURN] ICE_SERVERS invalid JSON')}
+ return{ice,turn:ice.some(x=>String(x.urls).includes('turn:')||String(x.urls).includes('turns:'))};
+});
 route('GET','/api/servers/:id/voice',({u,p})=>{need(u);if(!roleOf(u.id,+p.id))ERR('Sem acesso',403);return occOf(+p.id)});
 // ---- http
 const MT={'.html':'text/html;charset=utf-8','.js':'text/javascript','.css':'text/css','.png':'image/png','.jpg':'image/jpeg','.gif':'image/gif','.webp':'image/webp','.svg':'image/svg+xml'};

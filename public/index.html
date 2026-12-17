@@ -189,35 +189,42 @@ const card=(u,extra='')=>`<div class="pc"><div class="bn" style="${u.banner?`bac
 // ---- chamadas WebRTC
 // Diagnostics do not expose IP addresses, credentials, offers or ICE candidates.
 function callStatus(t){const e=document.getElementById('call-status');if(e)e.textContent=t}
-function callSummary(){if(!V)return;const pp=Object.values(V.pcs);const states=pp.map(p=>p.pc.connectionState);const peers=pp.length;const connected=states.filter(s=>s==='connected').length;callStatus(`${peers} participante(s) remoto(s) | ${connected} conectado(s) | ${V.loc.getAudioTracks().length?'Microfone capturado':'Microfone indisponível'} | ${ICE.iceServers.some(x=>String(x.urls).includes('turn:')||String(x.urls).includes('turns:'))?'TURN configurado':'Sem TURN — redes diferentes podem falhar'}`)}
+function callSummary(){if(!V)return;const pp=Object.values(V.pcs);const states=pp.map(p=>p.pc.connectionState);const peers=pp.length;const connected=states.filter(s=>s==='connected').length;const ice=pp.map(p=>p.pc.iceConnectionState).join(',')||'-';callStatus(`${peers} remoto(s) | ${connected} conectado(s) | ICE: ${ice} | ${V.loc.getAudioTracks().length?'Microfone capturado':'Sem microfone'} | ${ICE_INFO.turn?'TURN disponível':'TURN ausente'}${ICE_INFO.warning?' | '+ICE_INFO.warning:''}`)}
 async function unlockRemoteAudio(){let count=0;for(const e of document.querySelectorAll('.tile[data-p] audio, .tile[data-p] video')){e.muted=false;try{await e.play();count++}catch{e.controls=true}}toast(count?'Áudio remoto ativado.':'Sem áudio remoto disponível; verifique a conexão WebRTC.');callSummary()}
 // Chamadas WebRTC: media capture + perfect negotiation + buffered ICE candidates.
-let ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'}]};
-api('GET','/config').then(c=>{if(Array.isArray(c.ice)&&c.ice.length)ICE={iceServers:c.ice}}).catch(()=>{});
+let ICE={iceServers:[{urls:'stun:stun.cloudflare.com:3478'},{urls:'stun:stun.l.google.com:19302'}]};
+let ICE_INFO={turn:false,warning:'',loaded:false};
+async function loadIce(){try{const c=await api('GET','/config');if(Array.isArray(c.ice)&&c.ice.length)ICE={iceServers:c.ice};ICE_INFO={turn:!!c.turn,warning:c.warning||'',loaded:true};return true}catch(e){console.warn('Configuração WebRTC:',e.message);ICE_INFO={turn:false,warning:'Não foi possível carregar configuração ICE',loaded:false};return false}}
 const mic=()=>pref.mic?{deviceId:{exact:pref.mic}}:true;
 const callError=e=>{const n=e?.name||'Erro';if(n==='NotAllowedError')return 'Permissão negada. Autorize o microfone ou a captura nas configurações do navegador.';if(n==='NotFoundError')return 'Nenhum dispositivo compatível encontrado.';if(n==='NotReadableError')return 'O dispositivo está sendo usado por outro aplicativo.';if(n==='OverconstrainedError')return 'O dispositivo selecionado não está disponível. Escolha o dispositivo padrão.';if(n==='NotSupportedError')return 'Seu navegador não permite esse recurso.';return n+': '+(e?.message||'Falha na chamada')};
 async function waitSocket(timeout=10000){if(ws?.readyState===WebSocket.OPEN)return;await new Promise((resolve,reject)=>{let t=setTimeout(()=>{cleanup();reject(new Error('Conexão em tempo real indisponível'))},timeout);let w=ws;function cleanup(){clearTimeout(t);w?.removeEventListener('open',open);w?.removeEventListener('close',close)}function open(){cleanup();resolve()}function close(){cleanup();reject(new Error('Conexão com servidor encerrada'))}w?.addEventListener('open',open,{once:true});w?.addEventListener('close',close,{once:true})})}
 async function vjoin(){const c=chn();if(!c||c.type!=='voice')return;await vleave();if(!isSecureContext||!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection){toast('Voz requer HTTPS e navegador com WebRTC.');return}
- try{await waitSocket()}catch(e){toast(callError(e));return}
+ try{await waitSocket();await loadIce()}catch(e){toast(callError(e));return}
+ if(!ICE_INFO.turn)toast('Sem servidor TURN: teste primeiro na mesma rede; conexões entre redes podem falhar.');
  const call={cid:c.id,pcs:{},vol:{},first:{},loc:new MediaStream(),scr:null,cam:null,muted:false};V=call;
  try{const a=await navigator.mediaDevices.getUserMedia({audio:mic()});if(V!==call){a.getTracks().forEach(t=>t.stop());return}a.getTracks().forEach(t=>call.loc.addTrack(t))}catch(e){toast('Você entrou sem microfone: '+callError(e))}
  if(V!==call)return;draw();tile('me',call.loc,S.me.display+' (você)',true);ctl();if(!wsend({t:'vjoin',cid:c.id}))toast('Erro ao entrar na chamada: WebSocket desconectado');callSummary()}
 function ctl(){if(!V)return;const b=(id,t,on,i,c='')=>`<button class="btn ${on?'on':''} ${c}" id="${id}">${ic(i,18)}<span>${t}</span></button>`;
  $('#ctl').innerHTML=b('vm',V.muted?'Mutado':'Microfone',V.muted,V.muted?'micoff':'mic')+b('vc',V.cam?'Câmera ligada':'Câmera',!!V.cam,'cam')+(CAP.screen?b('vs',V.scr?'Parar tela':'Compartilhar tela',!!V.scr,'mon'):'')+b('va','Ativar áudio',false,'vol')+b('vl','Sair',0,'phone','lv')}
 function sig(to,data){if(!wsend({t:'sig',to,data}))console.warn('Sinalização não enviada: WebSocket fechado')}
-function mkpc(id,name,uid){if(!V||!id)return null;if(V.pcs[id])return V.pcs[id];const pc=new RTCPeerConnection(ICE),p=V.pcs[id]={pc,name,uid,polite:myId<id,mk:false,ig:false,pending:[],remote:new MediaStream()};
+function mkpc(id,name,uid){if(!V||!id)return null;if(V.pcs[id])return V.pcs[id];const pc=new RTCPeerConnection(ICE),p=V.pcs[id]={pc,name,uid,polite:myId<id,mk:false,ig:false,answerPending:false,pending:[],remote:new MediaStream()};
  pc.onconnectionstatechange=()=>{const state=pc.connectionState;callSummary();document.querySelectorAll(`.tile[data-p="${id}"] em`).forEach(e=>e.textContent=state==='connected'?'':state==='failed'?'Sem conexão (verifique TURN)':state==='closed'?'':state==='new'||state==='connecting'?'Conectando...':'Reconectando...');if(state==='failed'){toast('Não foi possível estabelecer ligação. Pode ser necessário configurar servidor TURN.');try{pc.restartIce()}catch{}}};
- pc.oniceconnectionstatechange=()=>{callSummary();if(pc.iceConnectionState==='disconnected')setTimeout(()=>{if(pc.iceConnectionState==='disconnected')try{pc.restartIce()}catch{}},2500)};
+ pc.oniceconnectionstatechange=()=>{callSummary();if(['disconnected','failed'].includes(pc.iceConnectionState))setTimeout(()=>{if(V?.pcs[id]===p&&['disconnected','failed'].includes(pc.iceConnectionState))try{pc.restartIce()}catch{}},3000)};
+ setTimeout(()=>{if(V?.pcs[id]===p&&['new','connecting'].includes(pc.connectionState))toast(ICE_INFO.turn?'Chamada ainda conectando. Verifique a rede e os indicadores ICE.':'Chamada sem TURN continua conectando. Configure um servidor TURN no Render.')},20000);
  pc.onicecandidate=e=>{if(e.candidate)sig(id,{c:e.candidate.toJSON()})};
+ pc.onicecandidateerror=e=>{console.warn('ICE candidate error',e.errorCode,e.errorText);if(e.errorCode>=500)toast('Erro no servidor STUN/TURN. Verifique as configurações ICE.')};
+ pc.onicegatheringstatechange=()=>{callSummary();};
  pc.ontrack=e=>{const stream=e.streams?.[0];if(stream){const first=V.first[id]??=stream.id;tile(stream.id,stream,stream.id===first?p.name:'Tela de '+p.name,false,id)}else{if(!p.remote.getTracks().includes(e.track))p.remote.addTrack(e.track);tile('remote-'+id,p.remote,p.name,false,id)};
   callSummary()};
  V.loc.getTracks().forEach(t=>pc.addTrack(t,V.loc));if(V.scr)V.scr.getTracks().forEach(t=>pc.addTrack(t,V.scr));if(!V.loc.getAudioTracks().length)pc.addTransceiver('audio',{direction:'recvonly'});
  pc.onnegotiationneeded=async()=>{try{p.mk=true;await pc.setLocalDescription();sig(id,{d:pc.localDescription})}catch(e){console.warn('Negociação WebRTC',e);toast('Falha na negociação da chamada: '+callError(e))}finally{p.mk=false}};
  return p}
 async function onSig(from,data,name,uid){if(!V||!data)return;const p=V.pcs[from]||mkpc(from,name||'Participante',uid);if(!p)return;const pc=p.pc;
- try{if(data.d){const collision=data.d.type==='offer'&&(p.mk||pc.signalingState!=='stable');p.ig=!p.polite&&collision;if(p.ig)return;
-  await pc.setRemoteDescription(data.d);for(const c of p.pending.splice(0))await pc.addIceCandidate(c).catch(e=>console.warn('ICE atrasado',e));
-  if(data.d.type==='offer'){await pc.setLocalDescription();sig(from,{d:pc.localDescription})}}
+ try{if(data.d){const description=data.d;const readyForOffer=!p.mk&&(pc.signalingState==='stable'||p.answerPending);const collision=description.type==='offer'&&!readyForOffer;p.ig=!p.polite&&collision;if(p.ig)return;
+  p.answerPending=description.type==='answer';
+  try{await pc.setRemoteDescription(description)}finally{p.answerPending=false}
+  for(const c of p.pending.splice(0))await pc.addIceCandidate(c).catch(e=>console.warn('ICE atrasado',e));
+  if(description.type==='offer'){await pc.setLocalDescription();sig(from,{d:pc.localDescription})}}
  else if(data.c){if(p.ig)return;if(!pc.remoteDescription){if(p.pending.length<100)p.pending.push(data.c)}else await pc.addIceCandidate(data.c)}}catch(e){console.warn('Sinalização WebRTC',e);toast('Falha na sinalização de voz: '+callError(e))}}
 function tile(id,stream,name,mine,peer){
  let d=[...document.querySelectorAll('.tile')].find(x=>x.dataset.s===String(id));

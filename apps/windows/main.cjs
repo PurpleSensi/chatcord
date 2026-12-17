@@ -1,6 +1,6 @@
 const {app, BrowserWindow, shell, session, desktopCapturer, dialog, Menu} = require('electron');
-const URL='https://chatcord1.onrender.com/';
-const ORIGIN=new URL(URL).origin;
+const APP_URL = 'https://chatcord1.onrender.com/';
+const ORIGIN = new URL(APP_URL).origin;
 let win;
 function trusted(url){try{return new URL(url).origin===ORIGIN}catch{return false}}
 app.whenReady().then(()=>{
@@ -25,7 +25,7 @@ app.whenReady().then(()=>{
   win.webContents.on('will-navigate',(event,url)=>{if(!trusted(url)){event.preventDefault();if(/^https:\/\//.test(url))shell.openExternal(url)}});
   win.webContents.on('will-attach-webview',e=>e.preventDefault());
   win.webContents.on('render-process-gone',()=>{dialog.showMessageBox(win,{type:'warning',message:'A janela teve um problema. Reinicie o Chatcord.'})});
-  win.loadURL(URL);
+  win.loadURL(APP_URL);
   win.on('closed',()=>win=null);
   Menu.setApplicationMenu(null);
 });

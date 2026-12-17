@@ -1,0 +1,11 @@
+CHATCORD v3 - PACOTE PARA TESTES
+
+A versão 3 melhora a sincronização dos canais: faz GET periódico das mensagens a cada 6 segundos enquanto a aba está aberta e atualiza após a reconexão. Mostra erros HTTP no canal sem apagar mensagens não enviadas. Não apaga o banco Neon.
+
+Chamadas WebRTC: aviso claro sem servidor TURN, diálogo de permissão do microfone, áudio ativável por clique e compartilhamento de tela no desktop em modo vídeo. Chamadas em redes distintas exigem TURN; apenas atualizar o código NÃO assegura voz/compartilhamento entre operadoras.
+
+PARA PUBLICAR: extraia a pasta e substitua os arquivos do repositório (na mesma estrutura da v2); NÃO apague nem recrie Neon e não envie credenciais ao GitHub. Commit na branch main dispara auto-deploy do Render. Confirme Live antes dos testes.
+
+TESTES OBRIGATÓRIOS: 1. Criar duas contas separadas e entrar no mesmo canal. 2. Enviar mensagens nos dois sentidos, confirmar a atualização e atualizar a página. 3. Entrar em voz em dois navegadores com permissão do microfone. 4. Testar compartilhamento de tela pelo navegador do PC. 5. Se o áudio falhar entre redes distintas, configure TURN_URLS, TURN_USERNAME, TURN_PASSWORD no Render com um provedor TURN de sua escolha.
+
+RESTRIÇÕES: sem garantias de chamada cross-network; sem E2EE; recuperação de senha ainda indisponível; anexos desativados na produção. Não distribuir amplamente sem testes de segurança e privacidade.

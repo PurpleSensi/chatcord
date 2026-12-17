@@ -42,6 +42,8 @@ const body=r=>new Promise(res=>{const c=[];let n=0;r.on('data',d=>{n+=d.length;i
 const tries=new Map(),mail=(to,s,l)=>{if(process.env.NODE_ENV!=='production') console.log(`[E-MAIL para ${to}] ${s}: ${l}`)};
 const limits=new Map(); function limit(key,max,ms=60000){const t=now();let v=limits.get(key);if(!v||v.until<t){v={n:0,until:t+ms};limits.set(key,v)}if(++v.n>max)ERR('Muitas tentativas',429)}
 setInterval(()=>{for(const [k,v] of limits)if(v.until<now())limits.delete(k);try{run('delete from sessions where exp<?',now());run('delete from tokens where exp<?',now())}catch(e){console.error('Falha na limpeza de sessões')}},60000).unref();
+// Endpoint de prontidão com verificação do banco; não expõe credenciais nem dados de usuários.
+route('GET','/api/health',()=>{one('select 1 as ok');return {ok:true,service:'chatcord',version:'3.0.0'}});
 // ---- auth
 route('POST','/api/register',({b,res})=>{const {email='',username='',password=''}=b;
  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))ERR('E-mail inválido');

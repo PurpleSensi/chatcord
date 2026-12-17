@@ -177,5 +177,5 @@ function onMsg(ws,m){const uid=ws.u.id;
   for(const w of socks.values())if(w!==ws&&w.vc===c.id)peers.push({id:w.id,name:w.u.display,uid:w.u.id});send(ws,{t:'peers',peers,cid:c.id});vstate(c.sid)}
  else if(m.t==='vleave')leaveV(ws);
  else if(m.t==='vmute'){const w=socks.get(m.to);if(w&&w.vc&&w.vc===ws.vc&&RANK[roleOf(uid,ws.vsid)]>=1&&RANK[roleOf(uid,ws.vsid)]>RANK[roleOf(w.u.id,ws.vsid)])send(w,{t:'forcemute',by:ws.u.display})}
- else if(m.t==='sig'){const w=socks.get(m.to);if(w&&w.vc&&w.vc===ws.vc)send(w,{t:'sig',from:ws.id,name:ws.u.display,uid,data:m.data})}}
+ else if(m.t==='sig'){const w=socks.get(m.to);if(!ws.vc||!w||!w.vc||w.vc!==ws.vc||w.vsid!==ws.vsid)return;const dat=m.data;if(!dat||typeof dat!=='object'||JSON.stringify(dat).length>32000)return;send(w,{t:'sig',from:ws.id,name:ws.u.display,uid,data:dat})}}
 server.listen(PORT,()=>console.log(`Chatcord rodando em ${BASE}\nA primeira conta cadastrada vira administradora da plataforma.`));

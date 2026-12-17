@@ -66,6 +66,12 @@ route('POST','/api/reset',({b})=>{const t=one("select * from tokens where token=
  if(!t)ERR('Link inválido ou expirado');if(String(b.password||'').length<8)ERR('A senha precisa ter 8 caracteres ou mais');
  run('update users set hash=? where id=?',hashPw(b.password),t.uid);run('delete from tokens where token=?',t.token);run('delete from sessions where uid=?',t.uid);return{ok:true}});
 // ---- perfil
+route('GET','/api/rtc-config',({u})=>{need(u);
+ const iceServers=[{urls:['stun:stun.l.google.com:19302','stun:stun.cloudflare.com:3478']}];
+ if(process.env.TURN_URLS&&process.env.TURN_USERNAME&&process.env.TURN_PASSWORD)
+   iceServers.push({urls:process.env.TURN_URLS.split(',').map(x=>x.trim()).filter(Boolean),username:process.env.TURN_USERNAME,credential:process.env.TURN_PASSWORD});
+ return {iceServers,turnConfigured:iceServers.length>1};
+});
 route('GET','/api/me',({u})=>meOf(need(u)));
 route('PATCH','/api/me',({u,b})=>{need(u);const F={display:s=>String(s).trim().slice(0,32)||u.username,bio:s=>String(s).slice(0,300),status:s=>String(s).slice(0,80),presence:s=>['online','away','busy'].includes(s)?s:'online',color:s=>/^#[0-9a-f]{6}$/i.test(s)?s:'#8b5cff',avatar:img,banner:img,hide_online:s=>s?1:0};
  for(const k in b)if(Object.hasOwn(F,k))run(`update users set ${k}=? where id=?`,F[k](b[k]),u.id);return meOf(one('select * from users where id=?',u.id))});
@@ -105,6 +111,20 @@ route('POST','/api/servers/:sid/members/:uid/:act',({u,p,b})=>{need(u);const sid
 // ---- mensagens
 const MSG='select m.id,m.cid,m.text,m.att,m.created,u.id uid,u.display,u.username,u.avatar,u.color from messages m join users u on u.id=m.uid';
 route('GET','/api/channels/:id/messages',({u,p})=>{need(u);const c=chan(p.id);if(!roleOf(u.id,c.sid))ERR('Sem acesso',403);return q(MSG+' where m.cid=? order by m.id desc limit 100',c.id).reverse()});
+// Entrega confiável: salva no banco primeiro e só então confirma ao cliente.
+function saveMessage(u,cid,textValue,attValue){
+ const c=chan(cid);
+ if(!roleOf(u.id,c.sid) || c.type!=='text') ERR('Sem acesso ao canal',403);
+ const text=String(textValue??'').trim().slice(0,2000),att=img(attValue);
+ if(!text&&!att)ERR('Mensagem vazia');
+ const created=now();
+ const id=run('insert into messages(cid,uid,text,att,created) values(?,?,?,?,?)',c.id,u.id,text,att,created).lastInsertRowid;
+ const author=one('select id,display,username,avatar,color from users where id=?',u.id);
+ const m={id,cid:c.id,text,att,created,uid:u.id,display:author.display,username:author.username,avatar:author.avatar,color:author.color};
+ try{push(c.sid,{t:'msg',m})}catch(e){console.error('Broadcast falhou (mensagem foi salva):',e.message)}
+ return m;
+}
+route('POST','/api/channels/:id/messages',({u,p,b,req})=>{need(u);limit('msg:'+u.id,35,10000);return saveMessage(u,+p.id,b.text,b.att)});
 route('DELETE','/api/messages/:id',({u,p})=>{need(u);const m=one('select m.*,c.sid from messages m join channels c on c.id=m.cid where m.id=?',+p.id)||ERR('Não encontrada',404);
  if(m.uid!==u.id)can(u.id,m.sid,'delete_msg');run('delete from messages where id=?',m.id);push(m.sid,{t:'del',id:m.id,cid:m.cid});return{ok:true}});
 route('POST','/api/report',({u,b})=>{need(u);run('insert into reports(uid,target,reason,created) values(?,?,?,?)',u.id,String(b.target||'').slice(0,100),String(b.reason||'').slice(0,500),now());return{ok:true}});
@@ -117,13 +137,13 @@ route('GET','/api/admin/servers',({u})=>{adm(u);return q('select s.id,s.name,s.c
 route('DELETE','/api/admin/servers/:id',({u,p})=>{adm(u);push(+p.id,{t:'refresh'});delSrv(+p.id);return{ok:true}});
 route('GET','/api/admin/reports',({u})=>{adm(u);return q('select r.*,u.username from reports r left join users u on u.id=r.uid order by r.id desc limit 200')});
 // ---- http
-const MT={'.webmanifest':'application/manifest+json','.html':'text/html;charset=utf-8','.js':'text/javascript','.css':'text/css','.png':'image/png','.jpg':'image/jpeg','.gif':'image/gif','.webp':'image/webp','.svg':'image/svg+xml'};
+const MT={'.json':'application/json;charset=utf-8','.webmanifest':'application/manifest+json','.html':'text/html;charset=utf-8','.js':'text/javascript','.css':'text/css','.png':'image/png','.jpg':'image/jpeg','.gif':'image/gif','.webp':'image/webp','.svg':'image/svg+xml'};
 const CSP="default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' ws: wss:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'";
 function serve(res,p){const upload=p.startsWith('/uploads/');const root=upload?UP:path.join(ROOT,'public');const rel=upload?p.slice(9):p==='/'?'index.html':p.slice(1);const f=path.resolve(root,rel);
  if(!f.startsWith(root+path.sep)||!fs.existsSync(f)||!fs.statSync(f).isFile()||(upload&&!/^[a-f0-9]{24}\.(png|jpg|gif|webp)$/.test(rel))){res.writeHead(404);return res.end('404')}
  res.writeHead(200,{'content-type':MT[path.extname(f)]||'application/octet-stream','x-content-type-options':'nosniff','content-security-policy':CSP,'cache-control':'no-store'});fs.createReadStream(f).pipe(res)}
 const server=http.createServer(async(req,res)=>{try{const url=new URL(req.url,'http://x');
- res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Cache-Control','no-store');if(process.env.HTTPS==='1')res.setHeader('Strict-Transport-Security','max-age=31536000');
+ res.setHeader('Referrer-Policy','no-referrer');res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Cache-Control','no-store');res.setHeader('Permissions-Policy','camera=(self), microphone=(self), display-capture=(self)');if(process.env.HTTPS==='1')res.setHeader('Strict-Transport-Security','max-age=31536000');
  if(!url.pathname.startsWith('/api/'))return serve(res,decodeURIComponent(url.pathname));
  if(req.method!=='GET'){limit('http:'+req.socket.remoteAddress,300);if(['/api/register','/api/forgot','/api/reset'].includes(url.pathname))limit(url.pathname+req.socket.remoteAddress,10,600000)}
  for(const [m,re,f] of R){if(m!==req.method)continue;const g=re.exec(url.pathname);if(!g)continue;
@@ -138,14 +158,12 @@ function push(sid,o){const ids=new Set(q('select uid from members where sid=?',s
 const leaveV=ws=>{if(ws.vc){for(const w of socks.values())if(w!==ws&&w.vc===ws.vc)send(w,{t:'vleave',id:ws.id});ws.vc=0}};
 server.on('upgrade',(req,sock,head)=>{let u;try{u=auth(req)}catch{sock.destroy();return}if(!u||new URL(req.url,'http://x').pathname!=='/ws'||(req.headers.origin&&req.headers.origin!==((process.env.BASE_URL||process.env.RENDER_EXTERNAL_URL)?new URL(BASE).origin:'http://'+req.headers.host))){sock.destroy();return}
  wss.handleUpgrade(req,sock,head,ws=>{ws.u=u;ws.req=req;ws.id=crypto.randomBytes(6).toString('hex');socks.set(ws.id,ws);send(ws,{t:'hello',id:ws.id});
-  ws.on('message',d=>{try{onMsg(ws,JSON.parse(d))}catch(e){}});ws.on('close',()=>{leaveV(ws);socks.delete(ws.id)})})});
+  ws.on('message',d=>{try{onMsg(ws,JSON.parse(d))}catch(e){send(ws,{t:'error',message:e.m||'Falha ao processar a ação'});if(!e.c)console.error('WS',e)}});ws.on('close',()=>{leaveV(ws);socks.delete(ws.id)})})});
 function onMsg(ws,m){
  if(!auth(ws.req)){ws.close(1008);return}limit('ws:'+ws.id,120);if(ws.vc){const c=one('select * from channels where id=?',ws.vc);if(!c||!roleOf(ws.u.id,c.sid))leaveV(ws)}
- if(m.t==='msg'){const c=chan(m.cid);if(!roleOf(ws.u.id,c.sid)||c.type!=='text')return;const text=String(m.text||'').slice(0,2000).trim(),att=img(m.att);if(!text&&!att)return;
-  const id=run('insert into messages(cid,uid,text,att,created) values(?,?,?,?,?)',c.id,ws.u.id,text,att,now()).lastInsertRowid;ws.u=one('select * from users where id=?',ws.u.id);
-  push(c.sid,{t:'msg',m:{id,cid:c.id,text,att,created:now(),uid:ws.u.id,display:ws.u.display,username:ws.u.username,avatar:ws.u.avatar,color:ws.u.color}})}
+ if(m.t==='msg'){send(ws,{t:'ack',m:saveMessage(ws.u,+m.cid,m.text,m.att)})}
  else if(m.t==='vjoin'){const c=chan(m.cid);if(!roleOf(ws.u.id,c.sid)||c.type!=='voice')return;leaveV(ws);ws.vc=c.id;const peers=[];
-  for(const w of socks.values())if(w!==ws&&w.vc===c.id)peers.push({id:w.id,name:w.u.display});send(ws,{t:'peers',peers,cid:c.id})}
+  for(const w of socks.values())if(w!==ws&&w.vc===c.id){peers.push({id:w.id,name:w.u.display});send(w,{t:'peerjoin',id:ws.id,name:ws.u.display})}send(ws,{t:'peers',peers,cid:c.id})}
  else if(m.t==='vleave')leaveV(ws);
  else if(m.t==='sig'){const w=socks.get(m.to);if(w&&w.vc&&w.vc===ws.vc&&auth(w.req)&&roleOf(w.u.id,chan(w.vc).sid))send(w,{t:'sig',from:ws.id,name:ws.u.display,data:m.data})}}
 if(process.argv.includes('--create-admin')||process.env.ADMIN_PASSWORD){const email=process.env.ADMIN_EMAIL,password=process.env.ADMIN_PASSWORD;if(!email||!password||password.length<16)throw new Error('ADMIN_EMAIL e ADMIN_PASSWORD (16+ caracteres)');if(!one('select 1 from users where email=? or username=?',email.toLowerCase(),'chatcord_admin'))run('insert into users(email,username,display,hash,admin,verified,created) values(?,?,?,?,1,1,?)',email.toLowerCase(),'chatcord_admin','Administrador',hashPw(password),now());console.log('Administrador criado');if(process.argv.includes('--create-admin'))process.exit(0)}

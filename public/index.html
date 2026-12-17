@@ -41,6 +41,39 @@ input,select,textarea{font:inherit;color:var(--tx);background:var(--bg0);border:
 #toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--bg4);padding:10px 18px;border-radius:12px;z-index:20;box-shadow:0 0 20px #0008}
 table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;border-bottom:1px solid var(--ln);text-align:left}
 @media(max-width:1000px){#app{grid-template-columns:70px 220px 1fr}#mem{display:none}}@media(max-width:640px){#app{grid-template-columns:60px 1fr}#side{display:none}#side.open{display:flex;position:fixed;left:60px;top:0;bottom:0;width:240px;z-index:5}#set{grid-template-columns:1fr}#set nav{flex-direction:row;overflow-x:auto;padding:10px}#set nav h6{display:none}}
+
+/* Chatcord 2: interface mais legível, profissional e adaptativa */
+:root{--bg0:#0d1020;--bg1:#14192b;--bg2:#1a2033;--bg3:#222a40;--bg4:#303a55;--tx:#f0f3fb;--mu:#9ca9c1;--ln:#303a50;--ac:#6875ff;--ac2:#8aa7ff;--gr:#31c69a}
+body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;letter-spacing:-.005em}
+#app{grid-template-columns:76px 262px minmax(0,1fr) 232px}
+#rail{border-right:1px solid #ffffff0b;background:#101426}
+#side,#mem{background:#151b2d}
+#main{background:#1b2236}
+#mh{background:#1c2438;padding:16px 24px;min-height:62px;font-size:16px;box-shadow:0 1px #ffffff08}
+#sh{font-size:16px;padding:20px 16px}
+#msgs{padding:20px 24px;scroll-behavior:smooth}
+.m{padding:11px 14px;gap:14px;border-radius:12px;margin-bottom:2px}
+.m:hover{background:#ffffff09}
+.m b{font-size:14px}.m p{font-size:14px;line-height:1.6;margin:5px 0;color:var(--tx)}
+.ch{padding:10px 12px;font-size:14px;transition:background .12s,color .12s}
+.ch.on{background:#6875ff2a;color:#e5e9ff;font-weight:650;box-shadow:inset 3px 0 var(--ac)}
+.sv{border-radius:17px}.sv.on{box-shadow:0 0 0 2px #101426,0 0 0 4px var(--ac)}
+#in{margin:0 20px 12px;min-height:55px;border:1px solid #ffffff12;background:#28324b;padding:5px 6px 5px 10px}
+#txt{font-size:14px}#txt::placeholder{color:#adbad1}
+.btn{background:var(--ac);box-shadow:none;border-radius:10px;transition:filter .15s,transform .15s}
+.btn:hover{filter:brightness(1.1)}.btn:disabled{opacity:.55;cursor:wait}
+#chat-status{font-size:11px;color:var(--mu);padding:0 28px 10px;min-height:19px}
+#chat-status[data-kind=ok]{color:var(--gr)}#chat-status[data-kind=warn]{color:#ffc16b}
+#auth{background:radial-gradient(ellipse at 25% 20%,#303779 0,transparent 45%),radial-gradient(ellipse at 80% 80%,#173a64 0,transparent 50%),#0b1020}
+#auth form{border:1px solid #8896ff42;background:#151a2de8;box-shadow:0 24px 100px #0009}
+#auth form.neon{animation:fade .35s;border:1px solid #6875ff55}
+#md{border:1px solid #ffffff1e;box-shadow:0 22px 70px #0009}
+#voice{background:radial-gradient(circle at top,#293057,#101526 80%)}
+.tile{background:#101525;border:1px solid #ffffff15;border-radius:14px}
+#ctl{background:#151c2e;border-top:1px solid #ffffff14}
+#ctl .btn{padding:12px 16px}
+@media(max-width:1050px){#app{grid-template-columns:72px 238px minmax(0,1fr)}#mem{display:none}}
+@media(max-width:640px){#app{grid-template-columns:58px minmax(0,1fr)}#side{display:none}#side.open{display:flex;left:58px;width:min(270px,calc(100vw - 58px))}#msgs{padding:12px 6px}#in{margin:0 8px 5px}#mh{padding:12px 15px}#chat-status{padding:0 14px 7px}#set{grid-template-columns:1fr}}
 </style><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon-192.png"></head><body>
 <div id="auth" hidden><form id="af" class="neon"><h1>Chatcord</h1><p style="color:var(--mu);margin:0 0 8px" id="at"></p>
 <div id="f1"><label>Usuário</label><input name="username" autocomplete="username"></div><div id="f0"><label>E-mail</label><input name="email" type="email" autocomplete="email"></div>
@@ -50,8 +83,8 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;borde
 <a class="lnk" href="#" id="tg"></a> <a class="lnk" href="#" id="fg" style="float:right">Esqueci a senha</a></form></div>
 <div id="app" hidden><nav id="rail"></nav><aside id="side"><button id="sh"><span id="sn"></span></button><div id="chs"></div>
 <div id="me"><div class="av" id="mav"></div><div class="n" id="mnm"></div><button class="ib" id="bset" title="Configurações">⚙</button></div></aside>
-<main id="main"><div id="mh"><button class="ib" id="mb" hidden>☰</button><span id="mt"></span></div><div id="msgs"></div>
-<form id="in"><button type="button" class="ib" id="att" title="Enviar imagem">+</button><input id="txt" autocomplete="off"><input type="file" id="fl" accept="image/*" hidden><button class="btn" style="padding:8px 14px">Enviar</button></form>
+<main id="main"><div id="mh"><button class="ib" id="mb" hidden>☰</button><span id="mt"></span></div><div id="msgs"></div><div id="chat-status" role="status" aria-live="polite"></div>
+<form id="in"><button type="button" class="ib" id="att" title="Enviar imagem">+</button><input id="txt" autocomplete="off"><input type="file" id="fl" accept="image/*" hidden><button class="btn" id="sendbtn" style="padding:8px 14px">Enviar</button></form>
 <div id="voice" hidden><div id="tiles"></div><div id="ctl"></div></div></main><aside id="mem"></aside></div>
 <div id="ov" hidden><div id="md"></div></div><div id="set" hidden></div><div id="toast" hidden></div>
 <script>
@@ -59,7 +92,7 @@ const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>
 let T0;const toast=t=>{const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(T0);T0=setTimeout(()=>e.hidden=true,3500)};
 const api=(m,u,b)=>fetch('/api'+u,{method:m,headers:{'content-type':'application/json'},body:b&&JSON.stringify(b)}).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Erro');return j});
 const up=async f=>{const r=await fetch('/api/upload',{method:'POST',headers:{'content-type':f.type},body:f});const j=await r.json();if(!r.ok)throw new Error(j.error);return j.url};
-let S={me:null,sv:[],sid:0,cid:0,msgs:[],mem:[]},ws,myId,V=null,pref=JSON.parse(localStorage.getItem('pref')||'{"theme":"dark","ac":"#8b5cff","vol":1}');
+let S={me:null,sv:[],sid:0,cid:0,msgs:[],mem:[]},ws,myId,V=null,rtcConfig=null,channelRequest=0,pref=JSON.parse(localStorage.getItem('pref')||'{"theme":"dark","ac":"#8b5cff","vol":1}');
 function applyPref(){document.documentElement.dataset.theme=pref.theme;document.documentElement.style.setProperty('--ac',pref.ac);localStorage.setItem('pref',JSON.stringify(pref))}applyPref();
 const av=(u,s='')=>`<div class="av" style="${u.avatar?`background-image:url(${esc(u.avatar)})`:`background:${esc(u.color||'#8b5cff')}`}">${u.avatar?'':esc((u.display||'?')[0].toUpperCase())}${s?`<i class="${s}"></i>`:''}</div>`;
 function modal(t,html,ok,lab='Salvar',extra=''){$('#md').innerHTML=`<h3>${t}</h3>${html}<div class="row">${extra}<button class="btn g" id="mc">Cancelar</button><button class="btn" id="mo">${lab}</button></div>`;$('#ov').hidden=false;const f=$('#md input');f&&f.focus();
@@ -76,21 +109,30 @@ $('#af').onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new Fo
  await api('POST',mode=='login'?'/login':'/register',d);boot()}catch(x){toast(x.message)}};
 async function boot(){try{S.me=await api('GET','/me')}catch{return authUI()}$('#auth').hidden=true;$('#app').hidden=false;if(qs.get('verified')){toast(qs.get('verified')=='1'?'E-mail confirmado.':'Link de confirmação inválido.');history.replaceState(null,'','/')}await loadSv();connect()}
 // ---- websocket
-function connect(){ws=new WebSocket((location.protocol=='https:'?'wss://':'ws://')+location.host+'/ws');
- ws.onmessage=ev=>{const m=JSON.parse(ev.data);
-  if(m.t=='hello')myId=m.id;
-  else if(m.t=='msg'){if(m.m.cid==S.cid){S.msgs.push(m.m);drawMsgs()}}
-  else if(m.t=='del'){S.msgs=S.msgs.filter(x=>x.id!=m.id);drawMsgs()}
-  else if(m.t=='refresh')loadSv(true);
-  else if(m.t=='peers'&&V)m.peers.forEach(p=>mkpc(p.id,p.name));
-  else if(m.t=='sig')onSig(m.from,m.data,m.name);
-  else if(m.t=='vleave')dropPeer(m.id)};
- ws.onclose=()=>{if(S.me)setTimeout(connect,2000)}}
+function noteStatus(text,kind=''){const e=$('#chat-status');if(e){e.textContent=text;e.dataset.kind=kind}}
+function addMessage(m){if(+m.cid!==+S.cid||S.msgs.some(x=>+x.id===+m.id))return;S.msgs.push(m);S.msgs.sort((a,b)=>+a.id-+b.id);drawMsgs()}
+function connect(){if(!S.me||ws&&(ws.readyState===0||ws.readyState===1))return;
+ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
+ noteStatus('Conectando ao tempo real…');
+ ws.onopen=()=>{noteStatus('Conectado','ok');if(S.cid&&chn()?.type==='text')loadMsgs().catch(e=>toast(e.message));if(V){V.pcs&&Object.keys(V.pcs).forEach(dropPeer);wsend({t:'vjoin',cid:V.cid})}};
+ ws.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch{return}
+  if(m.t==='hello')myId=m.id;
+  else if(m.t==='msg'||m.t==='ack')addMessage(m.m);
+  else if(m.t==='error')toast(m.message||'Erro na conexão');
+  else if(m.t==='del'){S.msgs=S.msgs.filter(x=>x.id!=m.id);drawMsgs()}
+  else if(m.t==='refresh')loadSv(true).catch(e=>toast(e.message));
+  else if(m.t==='peers'&&V&&+m.cid===+V.cid)m.peers.forEach(p=>mkpc(p.id,p.name,true));
+  else if(m.t==='peerjoin'&&V)mkpc(m.id,m.name,false);
+  else if(m.t==='sig')onSig(m.from,m.data,m.name);
+  else if(m.t==='vleave')dropPeer(m.id)};
+ ws.onerror=()=>noteStatus('Conexão instável; as mensagens continuam disponíveis','warn');
+ ws.onclose=()=>{noteStatus('Reconectando ao tempo real…','warn');if(S.me)setTimeout(connect,2500)}}
 const wsend=o=>ws&&ws.readyState==1&&ws.send(JSON.stringify(o));
 // ---- servidores e canais
 const cur=()=>S.sv.find(s=>s.id==S.sid),chn=()=>cur()?.channels.find(c=>c.id==S.cid),can=a=>({owner:1,admin:1,mod:a=='kick'||a=='delete_msg'}[cur()?.role]);
-async function loadSv(keep){S.sv=await api('GET','/servers');if(!cur())S.sid=S.sv[0]?.id||0;if(!chn()&&!(keep&&V))S.cid=cur()?.channels.find(c=>c.type=='text')?.id||0;draw();if(S.sid){S.mem=await api('GET','/servers/'+S.sid+'/members');drawMem()}if(S.cid&&chn()?.type=='text'&&!keep)loadMsgs()}
-async function loadMsgs(){S.msgs=await api('GET','/channels/'+S.cid+'/messages');drawMsgs()}
+async function loadSv(keep){S.sv=await api('GET','/servers');if(!cur())S.sid=S.sv[0]?.id||0;if(!chn()&&!(keep&&V)){S.cid=cur()?.channels.find(c=>c.type=='text')?.id||0;S.msgs=[];}draw();if(S.sid){S.mem=await api('GET','/servers/'+S.sid+'/members');drawMem()}if(S.cid&&chn()?.type=='text')loadMsgs().catch(e=>toast(e.message))}
+async function loadMsgs(){const cid=+S.cid,seq=++channelRequest;const messages=await api('GET','/channels/'+cid+'/messages');if(+S.cid!==cid||seq!==channelRequest)return;
+ const byId=new Map([...messages,...S.msgs.filter(m=>+m.cid===cid)].map(m=>[+m.id,m]));S.msgs=[...byId.values()].sort((a,b)=>+a.id-+b.id).slice(-150);drawMsgs()}
 function draw(){const s=cur();
  $('#rail').innerHTML=S.sv.map(x=>`<button class="sv ${x.id==S.sid?'on':''}" data-sv="${x.id}" title="${esc(x.name)}">${x.icon?`<img src="${esc(x.icon)}">`:esc(x.name[0].toUpperCase())}</button>`).join('')+'<button class="sv" id="addsv" title="Criar ou entrar">+</button>';
  $('#mav').outerHTML=av(S.me,S.me.presence).replace('class="av"','class="av" id="mav"');$('#mnm').innerHTML=`${esc(S.me.display)}<small>@${esc(S.me.username)}</small>`;
@@ -103,32 +145,54 @@ function draw(){const s=cur();
 function drawMsgs(){const e=$('#msgs');e.innerHTML=S.msgs.map(m=>`<div class="m">${av(m)}<div style="min-width:0"><b style="color:${esc(m.color)}">${esc(m.display)}</b><time>${new Date(m.created).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}</time>${m.text?`<p>${esc(m.text)}</p>`:''}${m.att?`<img class="at" src="${esc(m.att)}">`:''}</div>${m.uid==S.me.id||can('delete_msg')?`<button class="ib x" data-del="${m.id}" title="Apagar">✕</button>`:''}</div>`).join('')||'<p style="color:var(--mu);padding:20px">Nenhuma mensagem ainda.</p>';e.scrollTop=1e9}
 function drawMem(){const g=(t,a)=>a.length?`<h5>${t} — ${a.length}</h5>`+a.map(m=>`<button class="mb ${m.presence=='offline'?'off':''}" data-u="${m.id}">${av(m,m.presence)}<span>${esc(m.display)}${m.role!='member'?` <small style="color:var(--mu)">${m.role}</small>`:''}</span></button>`).join(''):'';
  $('#mem').innerHTML=g('Online',S.mem.filter(m=>m.presence!='offline'))+g('Offline',S.mem.filter(m=>m.presence=='offline'))}
-async function openChan(id){S.cid=id;draw();const c=chn();if(c.type=='text')await loadMsgs();$('#side').classList.remove('open')}
+async function openChan(id){S.cid=id;S.msgs=[];draw();const c=chn();if(c.type=='text')await loadMsgs();$('#side').classList.remove('open')}
 const card=(u,extra='')=>`<div class="pc"><div class="bn" style="${u.banner?`background-image:url(${esc(u.banner)})`:`background:linear-gradient(135deg,${esc(u.color)},var(--ac2))`}"></div><div class="bd">${av(u,u.presence)}<h3 style="margin:8px 0 0">${esc(u.display)}</h3><div style="color:var(--mu)">@${esc(u.username)}</div>${u.status?`<div style="margin-top:8px">${esc(u.status)}</div>`:''}${u.bio?`<p style="color:var(--mu)">${esc(u.bio)}</p>`:''}${extra}</div></div>`;
 // ---- chamadas WebRTC
-const ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'}]},mic=()=>pref.mic?{deviceId:pref.mic}:true;
-async function vjoin(){const c=chn();await vleave();V={cid:c.id,pcs:{},loc:new MediaStream(),scr:null,cam:null,muted:false};
- try{(await navigator.mediaDevices.getUserMedia({audio:mic()})).getTracks().forEach(t=>V.loc.addTrack(t))}catch{toast('Microfone indisponível. Você entrou só para ouvir.')}
- draw();tile('me',V.loc,S.me.display+' (você)',true);wsend({t:'vjoin',cid:c.id});ctl()}
-function ctl(){const b=(id,t,on,c='')=>`<button class="btn ${on?'on':''} ${c}" id="${id}">${t}</button>`;
- $('#ctl').innerHTML=b('vm',V.muted?'Mutado':'Microfone',V.muted)+b('vc',V.cam?'Câmera ligada':'Câmera',!!V.cam)+b('vs',V.scr?'Parar tela':'Compartilhar tela',!!V.scr)+b('vl','Sair',0,'lv')}
+let ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'}]};
+const mic=()=>pref.mic?{deviceId:{ideal:pref.mic}}:true;
+async function getRtcConfig(){try{rtcConfig=await api('GET','/rtc-config');ICE={iceServers:rtcConfig.iceServers}}catch(e){console.warn('Configuração de chamadas:',e)}}
+async function vjoin(){const c=chn();if(!c||c.type!=='voice')return;
+ if(!window.isSecureContext||!navigator.mediaDevices){toast('Voz e tela exigem HTTPS e navegador compatível');return}
+ if(!ws||ws.readyState!==WebSocket.OPEN){toast('Aguarde a conexão em tempo real e tente novamente');return}
+ await vleave();await getRtcConfig();V={cid:c.id,pcs:{},loc:new MediaStream(),scr:null,cam:null,muted:false};
+ try{(await navigator.mediaDevices.getUserMedia({audio:mic()})).getTracks().forEach(t=>V.loc.addTrack(t))}
+ catch(e){toast('Microfone não autorizado; você entrou apenas para ouvir.')}
+ draw();tile('me',V.loc,S.me.display+' (você)',true);wsend({t:'vjoin',cid:c.id});ctl();
+ if(!rtcConfig?.turnConfigured)noteStatus('Chamadas sem TURN: algumas redes podem bloquear áudio/vídeo','warn')}
+function ctl(){if(!V)return;const b=(id,t,on,c='')=>`<button class="btn ${on?'on':''} ${c}" id="${id}">${t}</button>`;
+ $('#ctl').innerHTML=b('vm',V.muted?'🔇 Microfone desligado':'🎙 Microfone',V.muted)+b('vc',V.cam?'📷 Desligar câmera':'📷 Câmera',!!V.cam)+b('vs',V.scr?'🛑 Parar tela':'🖥 Compartilhar tela',!!V.scr)+b('vl','Sair',false,'lv')}
 function sig(to,data){wsend({t:'sig',to,data})}
-function mkpc(id,name){if(V.pcs[id])return V.pcs[id];const pc=new RTCPeerConnection(ICE),p=V.pcs[id]={pc,name,polite:myId<id,mk:false,ig:false};
- V.loc.getTracks().forEach(t=>pc.addTrack(t,V.loc));if(V.scr)V.scr.getTracks().forEach(t=>pc.addTrack(t,V.scr));if(!V.loc.getTracks().length)pc.addTransceiver('audio',{direction:'recvonly'});
- pc.onicecandidate=e=>e.candidate&&sig(id,{c:e.candidate});pc.ontrack=e=>tile(e.streams[0].id,e.streams[0],p.name,false,id);
- pc.onnegotiationneeded=async()=>{try{p.mk=true;await pc.setLocalDescription();sig(id,{d:pc.localDescription})}catch(e){console.warn(e)}finally{p.mk=false}};return p}
-async function onSig(from,data,name){if(!V)return;const p=V.pcs[from]||mkpc(from,name||'Participante'),pc=p.pc;
- try{if(data.d){p.ig=!p.polite&&data.d.type=='offer'&&(p.mk||pc.signalingState!='stable');if(p.ig)return;await pc.setRemoteDescription(data.d);if(data.d.type=='offer'){await pc.setLocalDescription();sig(from,{d:pc.localDescription})}}
- else if(data.c){try{await pc.addIceCandidate(data.c)}catch(e){if(!p.ig)throw e}}}catch(e){console.warn(e)}}
-function tile(id,stream,name,mine,peer){let d=document.querySelector(`.tile[data-s="${id}"]`);if(!d){d=document.createElement('div');d.className='tile';d.dataset.s=id;if(peer)d.dataset.p=peer;d.innerHTML=`<video autoplay playsinline ${mine?'muted':''}></video><span>${esc(name)}</span>`;$('#tiles').append(d);
-  stream.onremovetrack=()=>{if(!stream.getTracks().length)d.remove()};if(stream.getAudioTracks().length)spk(stream,d)}
- const v=d.firstChild;v.srcObject=stream;v.volume=Math.min(1,pref.vol)}
+function mkpc(id,name,initiator=false){if(!V)return; if(V.pcs[id])return V.pcs[id];
+ const pc=new RTCPeerConnection(ICE),p=V.pcs[id]={pc,name,polite:myId>id,mk:false,ig:false,candidates:[]};
+ V.loc.getTracks().forEach(t=>pc.addTrack(t,V.loc));
+ if(V.scr)V.scr.getTracks().forEach(t=>pc.addTrack(t,V.scr));
+ if(!V.loc.getAudioTracks().length)pc.addTransceiver('audio',{direction:'recvonly'});
+ pc.onicecandidate=e=>{if(e.candidate)sig(id,{c:e.candidate})};
+ pc.ontrack=e=>{let stream=e.streams?.[0];if(!stream){stream=new MediaStream([e.track])}tile('peer-'+id+'-'+stream.id,stream,p.name,false,id)};
+ pc.onconnectionstatechange=()=>{if(['failed','disconnected'].includes(pc.connectionState))noteStatus('Chamada instável. Pode ser necessário configurar um servidor TURN.','warn')};
+ pc.onnegotiationneeded=async()=>{try{p.mk=true;await pc.setLocalDescription();sig(id,{d:pc.localDescription})}catch(e){console.warn('Negociação:',e)}finally{p.mk=false}};
+ return p}
+async function onSig(from,data,name){if(!V)return;const p=V.pcs[from]||mkpc(from,name||'Participante');if(!p)return;const pc=p.pc;
+ try{if(data.d){const collision=data.d.type==='offer'&&(p.mk||pc.signalingState!=='stable');p.ig=!p.polite&&collision;if(p.ig)return;
+ await pc.setRemoteDescription(data.d);
+ while(p.candidates.length){const c=p.candidates.shift();await pc.addIceCandidate(c).catch(console.warn)}
+ if(data.d.type==='offer'){await pc.setLocalDescription();sig(from,{d:pc.localDescription})}}
+ else if(data.c){if(!pc.remoteDescription){p.candidates.push(data.c)}else await pc.addIceCandidate(data.c)}}catch(e){console.warn('Sinalização:',e);toast('Falha na negociação da chamada')}}
+function tile(id,stream,name,mine,peer){let d=[...document.querySelectorAll('.tile')].find(x=>x.dataset.s===id);if(!d){d=document.createElement('div');d.className='tile';d.dataset.s=id;if(peer)d.dataset.p=peer;
+ d.innerHTML=`<video autoplay playsinline ${mine?'muted':''}></video><span>${esc(name)}</span>`;$('#tiles').append(d);
+ if(!mine&&stream.getAudioTracks().length)spk(stream,d)}
+ const v=d.querySelector('video');v.srcObject=stream;v.muted=!!mine;v.volume=Math.min(1,pref.vol);v.play().catch(()=>{if(!mine)noteStatus('Clique na chamada para liberar o áudio do navegador','warn')});
+ if(!mine)d.addEventListener('click',()=>v.play().catch(()=>{}),{once:true});return d}
 function spk(stream,el){try{const a=new AudioContext(),an=a.createAnalyser();an.fftSize=256;a.createMediaStreamSource(stream).connect(an);const b=new Uint8Array(128);(function l(){if(!el.isConnected){a.close();return}an.getByteFrequencyData(b);el.classList.toggle('sp',b.reduce((x,y)=>x+y,0)/128>16);requestAnimationFrame(l)})()}catch{}}
 function dropPeer(id){const p=V?.pcs[id];if(p){p.pc.close();delete V.pcs[id]}document.querySelectorAll(`.tile[data-p="${id}"]`).forEach(e=>e.remove())}
 function addTr(stream,t){Object.values(V.pcs).forEach(p=>p.pc.addTrack(t,stream))}
 function rmTr(t){Object.values(V.pcs).forEach(p=>p.pc.getSenders().filter(s=>s.track===t).forEach(s=>p.pc.removeTrack(s)))}
-async function vcam(){if(V.cam){V.cam.getTracks().forEach(t=>{rmTr(t);V.loc.removeTrack(t);t.stop()});V.cam=null}else try{V.cam=await navigator.mediaDevices.getUserMedia({video:pref.cam?{deviceId:pref.cam}:true});V.cam.getTracks().forEach(t=>{V.loc.addTrack(t);addTr(V.loc,t)})}catch{toast('Câmera indisponível')}ctl()}
-async function vscr(){if(V.scr){V.scr.getTracks().forEach(t=>{rmTr(t);t.stop()});document.querySelector('.tile[data-s="scr"]')?.remove();V.scr=null}else try{const s=await navigator.mediaDevices.getDisplayMedia({video:true,audio:true});V.scr=s;s.getTracks().forEach(t=>addTr(s,t));tile('scr',s,'Tela de '+S.me.display,true);s.getVideoTracks()[0].onended=()=>{if(V?.scr===s)vscr()}}catch{toast('Compartilhamento cancelado ou indisponível')}ctl()}
+async function vcam(){if(!V)return;if(V.cam){V.cam.getTracks().forEach(t=>{rmTr(t);V.loc.removeTrack(t);t.stop()});V.cam=null}
+ else try{V.cam=await navigator.mediaDevices.getUserMedia({video:pref.cam?{deviceId:{ideal:pref.cam}}:true});V.cam.getTracks().forEach(t=>{V.loc.addTrack(t);addTr(V.loc,t)})}catch{toast('Permita a câmera nas configurações do navegador')}ctl()}
+async function vscr(){if(!V)return;if(V.scr){const old=V.scr;V.scr=null;old.getTracks().forEach(t=>{rmTr(t);t.onended=null;t.stop()});document.querySelector('.tile[data-s="scr"]')?.remove()}
+ else{if(!navigator.mediaDevices?.getDisplayMedia){toast('Compartilhamento de tela não disponível neste navegador/dispositivo');return}
+ try{const stream=await navigator.mediaDevices.getDisplayMedia({video:true,audio:true});V.scr=stream;stream.getTracks().forEach(t=>addTr(stream,t));tile('scr',stream,'Sua tela',true);
+ stream.getVideoTracks()[0].onended=()=>{if(V?.scr===stream)vscr()}}catch(e){toast(e.name==='NotAllowedError'?'Compartilhamento não autorizado':'Não foi possível compartilhar a tela')}}ctl()}
 async function vleave(){if(!V)return;wsend({t:'vleave'});Object.values(V.pcs).forEach(p=>p.pc.close());[V.loc,V.cam,V.scr].forEach(s=>s&&s.getTracks().forEach(t=>t.stop()));V=null;$('#tiles').innerHTML='';draw()}
 // ---- configurações
 const SEC={conta:'Minha conta',perfil:'Perfil',priv:'Privacidade',apar:'Aparência',voz:'Voz e vídeo'};let sec='perfil',draft={};
@@ -181,9 +245,15 @@ document.addEventListener('change',async e=>{const t=e.target;try{
  else if(t.id=='ho'){S.me=await api('PATCH','/me',{hide_online:t.checked})}
  else if(t.id=='th'){pref.theme=t.value;applyPref()}else if(t.id=='ac'){pref.ac=t.value;applyPref()}
  else if(t.id=='dm'){pref.mic=t.value;applyPref()}else if(t.id=='dc2'){pref.cam=t.value;applyPref()}else if(t.id=='vo'){pref.vol=+t.value;applyPref();document.querySelectorAll('.tile video').forEach(v=>v.volume=pref.vol)}
- else if(t.id=='fl'&&t.files[0]){const u=await up(t.files[0]);wsend({t:'msg',cid:S.cid,text:'',att:u});t.value=''}
+ else if(t.id=='fl'&&t.files[0]){const cid=S.cid;const u=await up(t.files[0]);const m=await api('POST','/channels/'+cid+'/messages',{text:'',att:u});addMessage(m);t.value=''}
 }catch(err){toast(err.message)}});
-$('#in').onsubmit=e=>{e.preventDefault();const v=$('#txt').value.trim();if(v&&S.cid){wsend({t:'msg',cid:S.cid,text:v});$('#txt').value=''}};
+$('#in').onsubmit=async e=>{e.preventDefault();const text=$('#txt').value.trim(),cid=S.cid;if(!text||!cid)return;
+ const send=$('#sendbtn');send.disabled=true;send.textContent='Enviando…';noteStatus('Salvando mensagem…');
+ try{const m=await api('POST','/channels/'+cid+'/messages',{text});if(S.cid===cid){addMessage(m);if($('#txt').value.trim()===text)$('#txt').value=''}noteStatus('Mensagem entregue ao servidor','ok')}
+ catch(error){toast('Não foi possível enviar: '+error.message);noteStatus('Mensagem não enviada; tente novamente','warn')}
+ finally{send.disabled=false;send.textContent='Enviar'}};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.me&&S.cid&&chn()?.type==='text')loadMsgs().catch(()=>{})});
+if(location.protocol==='https:'){$('#att').hidden=true;$('#fl').disabled=true;}
 if(matchMedia('(max-width:640px)').matches)$('#mb').hidden=false;
 mode='login';authUI();boot();
 </script></body></html>

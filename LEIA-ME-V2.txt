@@ -1,0 +1,14 @@
+CHATCORD PROFISSIONAL v2 - BETA
+
+Corrigido: envio de mensagens por POST com persistência no PostgreSQL e retorno confirmado; eventos WebSocket usados apenas para atualização em tempo real; reconexão e sincronização; melhor tratamento de erros, limite de envio e interface revisada.
+WebRTC: sinalização e tratamento de ICE aperfeiçoados, mensagens de estado e suporte opcional a TURN. Chamadas em redes diferentes dependem de TURN funcional. Compartilhamento de tela depende do suporte do navegador, permissões e HTTPS.
+
+PUBLICAR: Substitua os arquivos na raiz do repositório GitHub PurpleSensi/chatcord preservando os segredos no Render. O auto-deploy do Render criará uma nova versão após o commit.
+O banco PostgreSQL Neon existente é reutilizado: não apague o banco.
+NÃO inclua DATABASE_URL, ADMIN_PASSWORD ou chaves em arquivos do GitHub.
+No Render: confirme o deploy em status Live, depois faça testes com DUAS CONTAS.
+
+TESTES: 1) login no PC e no celular; 2) criar servidor, canal; 3) mandar mensagem e verificar que apareceu no outro aparelho; 4) atualizar páginas e conferir persistência; 5) voz com 2 navegadores; 6) compartilhar tela no desktop.
+Se voz não conectar entre redes distintas, configure TURN_URLS, TURN_USERNAME, TURN_PASSWORD no Render com provedor TURN confiável e credenciais temporárias quando possível.
+
+LIMITAÇÕES: código e testes locais não substituem teste de navegador e infraestrutura pública. Não há criptografia ponta a ponta nem sistema de recuperação de senha por email em produção.

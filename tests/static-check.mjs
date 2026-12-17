@@ -1,0 +1,11 @@
+import fs from 'node:fs';import assert from 'node:assert/strict';
+const server=fs.readFileSync('server.js','utf8'), html=fs.readFileSync('public/index.html','utf8');
+assert(server.includes("route('POST','/api/channels/:id/messages'"));
+assert(server.includes('function saveMessage('));
+assert(server.includes("route('GET','/api/rtc-config'"));
+assert(html.includes("'/channels/'+cid+'/messages'"));
+assert(html.includes('navigator.mediaDevices.getDisplayMedia'));
+assert(html.includes('getRtcConfig'));
+assert(html.includes('id="chat-status"'));
+assert(fs.existsSync('public/manifest.webmanifest'));
+console.log('Verificação estática Chatcord v2: OK');

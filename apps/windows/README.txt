@@ -1,0 +1,1 @@
+Chatcord para Windows: abra esta pasta no Windows 10/11, instale Node.js LTS, clique em build-windows.bat. O instalador aparecerá em dist/. Necessita internet e as contas do servidor existente. Não publica alterações no servidor.

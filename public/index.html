@@ -221,6 +221,27 @@ button:disabled{opacity:.5;cursor:not-allowed}
 #voice .voice-head .view-actions button{display:flex;align-items:center;gap:5px;color:var(--tx);background:var(--bg4);padding:8px 11px;border-radius:9px;font-size:12px;font-weight:650;border:1px solid var(--ln);min-height:38px}
 #voice .voice-head .view-actions button:hover{filter:brightness(1.18)}
 @media(max-width:640px){#tiles{grid-auto-rows:minmax(195px,auto)}.tile .tile-tools button{min-width:42px;min-height:42px}.tile .media-chip{font-size:10px}.voice-head .call-help{display:none}#voice .voice-head .view-actions button{padding:7px}}
+
+/* Chatcord v11 — vídeos apenas quando a mídia realmente está ativa */
+#tiles{align-content:start;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px}
+#tiles .tile.video-active{order:0;min-height:220px;aspect-ratio:16/10;max-height:650px;grid-column:span 1}
+#tiles .tile:not(.video-active){order:2;aspect-ratio:auto;min-height:70px;max-height:100px;display:flex;align-items:center;padding:12px 14px;gap:12px;background:color-mix(in srgb,var(--bg3) 84%,var(--bg2));border-radius:13px;box-shadow:none}
+#tiles .tile:not(.video-active) .media-empty{display:flex;align-items:center;min-height:0;gap:9px;flex:0 0 auto}
+#tiles .tile:not(.video-active) .media-avatar{width:42px;height:42px;font-size:18px;border-radius:15px}
+#tiles .tile:not(.video-active) .media-empty small{display:none}
+#tiles .tile:not(.video-active) .media-chip{position:static;order:3;margin-left:auto;padding:5px 9px;white-space:nowrap;font-size:10px}
+#tiles .tile:not(.video-active)>span{position:static;order:2;font-size:12px;max-width:110px}
+#tiles .tile:not(.video-active) .tile-tools{display:none}
+#tiles .tile:not(.video-active) .tc{display:none}
+#tiles .tile:not(.video-active) em.bad{position:static;order:4}
+#tiles .tile:not(.video-active) video{display:none!important}
+#tiles.is-focused .tile:not(.focused){display:none}
+#voice:not(.has-live-video) #view-all{display:none}
+#voice:not(.has-live-video) #tiles{align-content:center;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));max-width:960px;width:100%;margin-inline:auto}
+#voice.has-live-video #tiles .tile.video-active{grid-column:span 1}
+@media(min-width:1140px){#voice.has-live-video #tiles .tile.video-active:first-child{grid-column:span 2;min-height:340px}}
+@media(max-width:700px){#tiles .tile:not(.video-active){padding:8px 10px;min-height:60px}#tiles .tile:not(.video-active) .media-avatar{width:34px;height:34px;font-size:15px}#voice.has-live-video #tiles .tile.video-active:first-child{grid-column:span 1}#tiles .tile.video-active{min-height:180px}}
+
 </style></head><body>
 <div id="auth" hidden><form id="af" class="neon"><h1>Chatcord</h1><p style="color:var(--mu);margin:0 0 8px" id="at"></p>
 <div id="f1"><label>Usuário</label><input name="username" autocomplete="username"></div><div id="f0"><label>E-mail</label><input name="email" type="email" autocomplete="email"></div>
@@ -420,13 +441,16 @@ function refreshMediaIndicators(){
   if(d.querySelector('video'))d.querySelector('video').hidden=!live;
  }
  const visible=tiles.filter(t=>t.classList.contains('video-active'));
+ $('#voice').classList.toggle('has-live-video',visible.length>0);
+ if(!visible.length){$('#tiles').classList.remove('is-focused');$('#tiles').querySelectorAll('.focused').forEach(t=>t.classList.remove('focused'))}
+
  const header=document.querySelector('.voice-head .call-help');if(header)header.textContent=visible.length?`${visible.filter(t=>t.querySelector('.media-chip')?.classList.contains('screen')).length} tela(s) · ${visible.filter(t=>t.querySelector('.media-chip')?.classList.contains('camera')).length} câmera(s) ativas`:'Chamada de voz ativa';
 }
 async function focusTile(d){if(!d)return;const tiles=$('#tiles');const focused=tiles.classList.contains('is-focused')&&d.classList.contains('focused');
  tiles.classList.toggle('is-focused',!focused);tiles.querySelectorAll('.tile').forEach(x=>x.classList.toggle('focused',!focused&&x===d));
  tiles.querySelectorAll('[data-focus]').forEach(x=>{x.textContent=x.closest('.tile')?.classList.contains('focused')?'Mostrar todos':'Destacar';x.setAttribute('aria-pressed',String(x.closest('.tile')?.classList.contains('focused')))});
 }
-async function tileFullscreen(d){if(!d)return;
+async function tileFullscreen(d){if(!d||!d.classList.contains('video-active'))return;
  if(document.fullscreenElement===d){await document.exitFullscreen();return}
  if(document.fullscreenElement){await document.exitFullscreen().catch(()=>{})}
  if(d.requestFullscreen){try{await d.requestFullscreen();return}catch(err){console.warn('Tela cheia nativa indisponível',err)}}

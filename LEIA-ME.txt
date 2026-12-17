@@ -1,0 +1,52 @@
+CHATCORD COM SERVIDOR (backend de verdade)
+==========================================
+Requisitos: Node.js 22.13 ou superior (nodejs.org).
+
+RODAR NO SEU COMPUTADOR
+  1. Abra um terminal nesta pasta.
+  2. npm install
+  3. npm start
+  4. Abra http://localhost:3000
+  A primeira conta cadastrada vira administradora da plataforma (menu Configurações > Painel da plataforma).
+
+O QUE JÁ É REAL
+  - Cadastro, login com senha criptografada (scrypt), sessão por cookie protegido, "permanecer conectado", sair, trocar senha, excluir conta.
+  - Recuperar senha e confirmar e-mail (os links aparecem no terminal; veja "E-mail" abaixo).
+  - Banco SQLite (arquivo data.db) com usuários, servidores, canais, membros, mensagens, convites, banimentos e denúncias.
+  - Perfil: nome de exibição, bio, status, presença (online, ausente, ocupado), cor, foto e banner (PNG, JPG, GIF animado), ocultar status online.
+  - Servidores: criar, ícone, banner, descrição, canais de texto e voz com categorias, convites, cargos (dono, administrador, moderador, membro), expulsar, banir, transferir propriedade.
+  - Mensagens em tempo real por WebSocket, com envio de imagens e apagar mensagens.
+  - Chamadas por WebRTC: voz, câmera, compartilhar tela, quem está falando, escolha de microfone e câmera.
+  - Painel da plataforma: estatísticas, usuários (suspender e reativar), servidores (excluir), denúncias.
+
+COLOCAR NA INTERNET (necessário para outras pessoas usarem)
+  - Hospede em um serviço que rode Node.js (Render, Railway, Fly.io ou uma VPS). Defina as variáveis:
+      PORT (o serviço costuma definir), BASE_URL=https://seu-endereco, HTTPS=1
+  - Use HTTPS: sem ele o navegador bloqueia microfone, câmera e tela fora do localhost.
+  - Guarde data.db e a pasta uploads em disco persistente.
+  - Chamadas atrás de redes restritas podem precisar de um servidor TURN (ex.: coturn) em ICE no public/index.html.
+
+E-MAIL
+  Ainda não há envio de e-mail. A função mail() em server.js só imprime os links no terminal.
+  Para enviar de verdade, instale nodemailer e troque o corpo dessa função pelos dados do seu SMTP.
+
+NOVIDADES DESTA VERSÃO
+  - Personalização da Interface por usuário (Configurações): cores por HEX, RGB ou HSL, paletas, combinações salvas, intensidade dos efeitos e Modo RGB Neon
+    (velocidade, brilho, cores e onde aplicar). Fica salvo no banco de dados e só vale para a conta de quem configurou.
+  - Mensagens: responder, editar, apagar, indicador de digitando, contador de não lidas, aviso de novas mensagens, notificações do navegador e envio de arquivos (imagens, PDF, ZIP, Office, áudio e vídeo).
+  - Voz e vídeo: volume por participante, escolha de saída de áudio, silenciar participante (moderador ou superior), status de conexão por participante, reinício automático da conexão e reentrada na chamada após queda.
+  - Detecção de recursos do navegador (tela, saída de áudio, WebRTC, HTTPS) e layout próprio para computador, tablet e celular.
+  - Segurança e desempenho: limite de requisições, limite de spam, validação de arquivos pelo conteúdo, cabeçalhos de segurança, compressão gzip e cache.
+  - Teste automatizado: com o servidor ligado, rode "node teste.mjs" (usa a porta 3112).
+
+VARIÁVEIS DE AMBIENTE
+  PORT, BASE_URL, HTTPS=1 (cookies seguros), TRUST_PROXY=1 (use atrás de proxy ou serviço de hospedagem para o limite por IP funcionar),
+  ICE_SERVERS (JSON com servidores STUN/TURN, exemplo: [{"urls":"turn:turn.exemplo.com","username":"u","credential":"s"}]).
+
+AINDA NÃO FEITO
+  - SFU (LiveKit ou mediasoup): as chamadas em grupo usam conexão direta entre todos (malha), boa até cerca de 6 pessoas. Para salas grandes é preciso trocar por um SFU.
+  - Permissões por canal e cargos personalizados com permissões próprias. Hoje os cargos são dono, administrador, moderador e membro.
+  - Amigos, mensagens privadas, bloquear usuários e controlar quem pode enviar mensagem.
+  - Envio real de e-mail (a função mail() só imprime os links no terminal).
+  - Compartilhar aba, janela ou tela inteira: quem escolhe é o navegador. Seleção de qualidade é por altura (480p, 720p, 1080p).
+  - Os testes automáticos cobrem o servidor. Microfone, câmera, tela, áudio entre pessoas e o visual nas telas precisam ser conferidos em navegadores reais.

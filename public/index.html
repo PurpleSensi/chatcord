@@ -110,6 +110,87 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-ser
 @media(max-width:1000px){#app{grid-template-columns:68px 228px minmax(0,1fr)}}
 @media(max-width:640px){#app{grid-template-columns:58px minmax(0,1fr)}#tiles{padding:10px;grid-template-columns:1fr}#ctl{gap:5px;padding:10px 5px}#ctl .btn{min-width:58px;height:57px;padding:7px;font-size:10px}.voice-head{padding:13px}.voice-head h2{font-size:16px}}
 .dev-mobile #ctl .btn span{display:block;font-size:9px}
+\n/* Chatcord Studio v9 — clean responsive system. Additive styles preserve existing application logic. */
+:root{--bg0:#12141b;--bg1:#191d27;--bg2:#222734;--bg3:#2b3141;--bg4:#384155;--tx:#f4f6fc;--mu:#aeb8ca;--ln:#343d4f;--ac:#778bf7;--ac2:#9badfc;--gr:#40cda3;--rd:#e95c6d;--focus:rgba(142,165,255,.4)}
+[data-theme=light]{--bg0:#e9edf5;--bg1:#f5f7fb;--bg2:#fff;--bg3:#f0f3f9;--bg4:#e2e8f3;--tx:#1d2534;--mu:#607087;--ln:#dce3ef;--ac:#5268db;--ac2:#4967db;--gr:#138761;--rd:#bd3857}
+html,body{width:100%;min-width:0;height:100%;height:100dvh;overflow:hidden}
+body{background:var(--bg0);color:var(--tx);font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font-family:inherit}button{transition:background-color .16s,border-color .16s,transform .16s;color:inherit}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+button:disabled{opacity:.5;cursor:not-allowed}
+#app{height:100%;height:100dvh;min-height:0;min-width:0;grid-template-columns:68px minmax(220px,252px) minmax(0,1fr) minmax(185px,224px)}
+#rail{background:var(--bg0);border-right:1px solid var(--ln);padding-top:16px;gap:11px;scrollbar-width:thin}
+.sv{border-radius:15px;flex-shrink:0}.sv:hover{transform:translateY(-1px);box-shadow:0 4px 16px #0004!important}
+#side{min-width:0;background:var(--bg1);border-right:1px solid var(--ln)}
+#sh{height:61px;min-height:61px;padding:0 16px;border-bottom:1px solid var(--ln);font-size:15px;overflow:hidden}
+#sh span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#chs{scrollbar-width:thin;min-height:0;padding:10px 9px}
+.cat{letter-spacing:.07em;font-size:11px;padding:17px 9px 7px}
+.ch{gap:10px;min-height:41px;padding:8px 11px;font-weight:500;border-radius:9px}
+.ch.on{background:color-mix(in srgb,var(--ac) 17%,var(--bg3));color:var(--tx)}
+#me{margin:9px;background:color-mix(in srgb,var(--bg0) 55%,var(--bg1));border:1px solid var(--ln);border-radius:12px}
+#me .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#main{min-width:0;min-height:0;background:var(--bg2)}
+#mh{height:61px;min-height:61px;padding:0 18px;gap:10px;background:var(--bg2);border-bottom:1px solid var(--ln);box-shadow:none}
+#mt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.mh-spacer{flex:1;min-width:0}
+#bmem{margin-left:0!important}.ib{flex:none;min-height:35px;min-width:35px;border-radius:9px;justify-content:center}
+#msgs{min-height:0;padding:17px 10px 10px;scrollbar-width:thin;overscroll-behavior:contain}
+.m{padding:7px 12px;gap:11px}.m p{line-height:1.55}.m img.at{max-width:min(100%,440px);height:auto;object-fit:contain}
+#in{margin:0 18px max(16px,env(safe-area-inset-bottom));padding:6px;gap:5px;min-width:0;background:var(--bg3);border:1px solid var(--ln);border-radius:13px}
+#in input{min-width:0;padding:11px 6px}.send-btn{background:var(--ac)!important;box-shadow:none!important;min-height:39px;padding:8px 14px;border-radius:9px}
+#ty{flex:none}.act{z-index:2;box-shadow:0 6px 20px #0004}.act button{min-height:32px}
+#mem{min-width:0;background:var(--bg1);border-left:1px solid var(--ln)}
+#voice{min-height:0;background:radial-gradient(ellipse at 50% 10%,color-mix(in srgb,var(--ac) 12%,var(--bg2)),var(--bg2) 65%)}
+.voice-head{min-height:67px;padding:15px 22px 8px}.voice-head h2{font-size:18px;line-height:1.25}.voice-head p{font-size:12px}
+.voice-live{background:color-mix(in srgb,var(--gr) 10%,transparent);border-color:color-mix(in srgb,var(--gr) 35%,transparent);color:var(--gr)}
+#tiles{min-height:0;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));padding:16px;align-content:center}
+.tile{max-height:460px;min-height:155px;aspect-ratio:16/10;background:var(--bg3);border:1px solid var(--ln);box-shadow:0 6px 24px #0002;border-radius:15px}
+.tile video{object-fit:contain}.tile>span{max-width:calc(100% - 22px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#ctl{position:relative;gap:9px;padding:12px 13px max(15px,env(safe-area-inset-bottom));border-top:1px solid var(--ln);background:var(--bg1);flex:0 0 auto}
+#ctl .btn{height:63px;min-width:76px;max-width:160px;flex:0 1 auto;background:var(--bg3);border:1px solid var(--ln);border-radius:13px;line-height:1.15}
+#ctl .btn span{text-align:center;font-size:11px}#ctl .btn svg{flex:none}
+#ctl .btn.on{background:color-mix(in srgb,var(--ac) 40%,var(--bg3))}#ctl .btn.lv{background:#bb3549;border-color:#cf4358}
+.voice-footnote{font-size:11px;color:var(--mu)}
+#md{background:var(--bg2);border-color:var(--ln);border-radius:18px;box-shadow:0 24px 80px #0007}
+#ov{z-index:31}#set{z-index:20;min-height:0;background:var(--bg2);grid-template-columns:240px minmax(0,1fr)}
+#set nav{padding:23px 12px;background:var(--bg1);border-right:1px solid var(--ln)}#sb{width:100%;max-width:920px;padding:32px clamp(18px,4vw,52px);min-width:0}
+#sb h2{font-size:22px}.sw{gap:10px}#sb .tr{grid-template-columns:100px 44px minmax(0,1fr)}
+#toast{max-width:min(92vw,560px);width:max-content;text-align:center;bottom:max(20px,env(safe-area-inset-bottom));border:1px solid var(--ln);background:var(--bg4);box-shadow:0 10px 35px #0006}
+#drawer-backdrop{display:none}
+#auth{height:100dvh;background:radial-gradient(ellipse at top,#24315b 0%,transparent 60%),var(--bg0)}
+#auth form{background:var(--bg1);border-radius:20px;max-width:420px;padding:clamp(20px,4vw,33px)}
+#auth h1{font-size:29px;letter-spacing:-.04em}
+#app.sm #mem{width:min(300px,85vw);box-shadow:-16px 0 55px #0007}
+@media(max-width:1180px){#app{grid-template-columns:64px minmax(206px,235px) minmax(0,1fr)}#mem{display:none}#bmem{display:inline-flex}}
+@media(max-width:850px){#app{grid-template-columns:60px minmax(180px,214px) minmax(0,1fr)}#rail{padding-top:11px}.sv{height:45px;width:45px}#side{min-width:0}#mh{padding:0 13px}#tiles{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));padding:12px}.tile{min-height:140px}#set{grid-template-columns:190px minmax(0,1fr)}#set nav{padding:18px 8px}}
+@media(max-width:700px){
+#app,.dev-tablet #app,.dev-mobile #app{grid-template-columns:54px minmax(0,1fr)}
+#rail{gap:9px;padding:10px 0}.sv{width:40px;height:40px;border-radius:13px}
+#side,.dev-tablet #side,.dev-mobile #side{display:none}
+#side.open,.dev-mobile #side.open,.dev-tablet #side.open{display:flex;position:fixed;left:54px;top:0;bottom:0;bottom:0;height:100dvh;width:min(295px,calc(100vw - 54px));z-index:11;box-shadow:18px 0 45px #0009}
+#drawer-backdrop:not([hidden]){display:block;position:fixed;inset:0;border:0;background:#090b14b3;z-index:10;cursor:pointer}
+#mb,.dev-tablet #mb,.dev-mobile #mb{display:inline-flex}
+#mh{height:55px;min-height:55px;padding:0 10px}
+#in{margin:0 10px max(10px,env(safe-area-inset-bottom));padding:4px}#in input{padding:10px 5px;font-size:14px}.send-btn{padding:7px 10px;min-width:55px}
+#msgs{padding:10px 3px 8px}.m{padding:6px 8px;gap:8px}.m .av{width:32px;height:32px}.m time{font-size:10px}.m p{font-size:13px}.m .act{display:flex;position:relative;top:auto;right:auto;align-self:flex-start;flex-direction:column;box-shadow:none}
+#ty{margin:0 10px}#rp{margin:0 10px}
+.voice-head{padding:12px 12px 5px;min-height:60px}.voice-head h2{font-size:15px}.voice-head p{font-size:11px}.voice-live{font-size:0;padding:7px;border-radius:50%}.voice-live:before{width:8px;height:8px}
+#tiles{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:9px;padding:10px;align-content:start}.tile{min-height:128px;max-height:340px;aspect-ratio:16/11;border-radius:11px}
+#ctl{gap:6px;padding:8px 6px max(10px,env(safe-area-inset-bottom));justify-content:center}
+#ctl .btn{flex:1 1 55px;min-width:50px;max-width:88px;height:58px;padding:7px 3px;border-radius:10px;gap:3px}
+#ctl .btn span,.dev-mobile #ctl .btn span{display:block;font-size:9px;white-space:normal;line-height:1.05}
+#ctl .btn svg{width:18px;height:18px}.voice-footnote{display:none}
+#set,.dev-mobile #set{display:flex;flex-direction:column;height:100dvh;min-width:0}
+#set nav,.dev-mobile #set nav{display:flex;flex-direction:row;flex-wrap:nowrap;gap:4px;overflow-x:auto;overflow-y:hidden;padding:8px;border-bottom:1px solid var(--ln);border-right:0;max-height:60px;min-height:60px;flex:none}
+#set nav button{width:auto;white-space:nowrap;min-height:40px;padding:7px 12px}#set nav h6{display:none}#sb{max-width:none;flex:1;padding:17px 14px;min-height:0;overflow-y:auto}
+#sb .tr{grid-template-columns:80px 38px minmax(0,1fr)}#sb .tr input{min-width:0}#sb h2{font-size:20px}
+#md{max-height:calc(100dvh - 20px);padding:19px}#ov{padding:10px}
+}
+@media(max-width:380px){#app{grid-template-columns:47px minmax(0,1fr)}#side.open{left:47px;width:calc(100vw - 47px)}.sv{width:35px;height:35px}#rail{padding-top:10px}.voice-head p{display:none}#ctl .btn{min-width:42px}#in #att{width:29px;min-width:29px}}
+@media(max-height:560px) and (orientation:landscape){.voice-head{min-height:42px;padding:6px 12px}.voice-head p,.voice-footnote{display:none}#tiles{padding:7px;grid-template-columns:repeat(auto-fit,minmax(185px,1fr))}.tile{min-height:100px;max-height:245px}#ctl{padding:5px}.voice-intro{padding:12px}.voice-intro .voice-symbol{display:none}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
 </style></head><body>
 <div id="auth" hidden><form id="af" class="neon"><h1>Chatcord</h1><p style="color:var(--mu);margin:0 0 8px" id="at"></p>
 <div id="f1"><label>Usuário</label><input name="username" autocomplete="username"></div><div id="f0"><label>E-mail</label><input name="email" type="email" autocomplete="email"></div>
@@ -117,10 +198,10 @@ body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-ser
 <label style="display:flex;gap:8px;align-items:center;text-transform:none;font-size:14px;margin-top:14px" id="rm"><input type="checkbox" name="remember" style="width:auto"> Permanecer conectado</label>
 <button class="btn" style="width:100%;margin-top:16px" id="ab"></button>
 <a class="lnk" href="#" id="tg"></a> <a class="lnk" href="#" id="fg" style="float:right">Esqueci a senha</a></form></div>
-<div id="app" hidden><nav id="rail"></nav><aside id="side"><button id="sh"><span id="sn"></span></button><div id="chs"></div>
+<div id="app" hidden><button id="drawer-backdrop" type="button" aria-label="Fechar menu de canais" hidden></button><nav id="rail" aria-label="Servidores"></nav><aside id="side"><button id="sh" title="Configurações do servidor"><span id="sn"></span></button><div id="chs"></div>
 <div id="me"><div class="av" id="mav"></div><div class="n" id="mnm"></div><button class="ib" id="bset" title="Configurações" data-ic="cog"></button></div></aside>
-<main id="main"><div id="mh"><button class="ib" id="mb" data-ic="menu"></button><span id="mt"></span><button class="ib" id="bmem" data-ic="users" style="margin-left:auto" title="Membros"></button></div><div id="msgs"></div>
-<button id="nm" class="btn" hidden>Novas mensagens</button><div id="ty"></div><div id="rp" hidden></div><form id="in"><button type="button" class="ib" id="att" title="Enviar arquivo" data-ic="clip"></button><input id="txt" autocomplete="off"><input type="file" id="fl" hidden><button class="btn" style="padding:8px 14px">Enviar</button></form>
+<main id="main"><div id="mh"><button class="ib" id="mb" data-ic="menu" title="Abrir canais" aria-label="Abrir canais" aria-expanded="false"></button><span id="mt"></span><span class="mh-spacer"></span><button class="ib" id="bmem" data-ic="users" style="margin-left:auto" title="Membros" aria-label="Exibir membros"></button></div><div id="msgs"></div>
+<button id="nm" class="btn" hidden>Novas mensagens</button><div id="ty"></div><div id="rp" hidden></div><form id="in"><button type="button" class="ib" id="att" title="Enviar arquivo" data-ic="clip"></button><input id="txt" autocomplete="off" aria-label="Escrever mensagem"><input type="file" id="fl" hidden><button class="btn send-btn" type="submit">Enviar</button></form>
 <div id="voice" hidden><div class="voice-head"><div><h2 id="voice-name">Sala de voz</h2><p>Converse e compartilhe com seus amigos</p></div><div class="voice-live">Em chamada</div></div><div id="tiles"></div><div id="call-status" class="call-status" role="status" aria-live="polite"></div><div class="voice-footnote">Conexão protegida • Voz e compartilhamento em tempo real</div><div id="ctl"></div></div></main><aside id="mem"></aside></div>
 <div id="ov" hidden><div id="md"></div></div><div id="set" hidden></div><div id="toast" hidden></div>
 <script>
@@ -130,8 +211,11 @@ const ic=(n,s=18)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="no
 const UA=navigator.userAgent,CAP={os:/Android/i.test(UA)?'Android':/iPhone|iPad|iPod/i.test(UA)||(navigator.platform=='MacIntel'&&navigator.maxTouchPoints>1)?'iOS':/Win/i.test(navigator.platform)?'Windows':/Mac/i.test(navigator.platform)?'macOS':/Linux|X11/i.test(navigator.platform+UA)?'Linux':'Desconhecido',
  browser:/Edg\//.test(UA)?'Edge':/OPR\//.test(UA)?'Opera':/Firefox\//.test(UA)?'Firefox':/Chrome\//.test(UA)?'Chrome':/Safari\//.test(UA)?'Safari':'Outro',touch:navigator.maxTouchPoints>0,
  media:!!navigator.mediaDevices?.getUserMedia,screen:!!navigator.mediaDevices?.getDisplayMedia,sink:'setSinkId' in HTMLMediaElement.prototype,webrtc:!!window.RTCPeerConnection,notif:'Notification' in window,secure:isSecureContext,
- kind:()=>{const w=Math.min(screen.width,screen.height);return CAP.touch&&w<600?'Celular':CAP.touch&&w<1100?'Tablet':'Computador'}};
-function devClass(){const k={Celular:'mobile',Tablet:'tablet',Computador:'desktop'}[CAP.kind()],r=document.documentElement.classList;r.remove('dev-mobile','dev-tablet','dev-desktop');r.add('dev-'+k)}
+ kind:()=>{const w=window.innerWidth||document.documentElement.clientWidth;return w<=700?'Celular':w<=1100?'Tablet':'Computador'}};
+function devClass(){const k={Celular:'mobile',Tablet:'tablet',Computador:'desktop'}[CAP.kind()],r=document.documentElement.classList;r.remove('dev-mobile','dev-tablet','dev-desktop');r.add('dev-'+k);if(k!=='mobile')closeDrawer()}
+function openDrawer(){const s=document.getElementById('side'),b=document.getElementById('drawer-backdrop'),m=document.getElementById('mb');if(!s)return;s.classList.add('open');if(b)b.hidden=false;if(m)m.setAttribute('aria-expanded','true')}
+function closeDrawer(){const s=document.getElementById('side'),b=document.getElementById('drawer-backdrop'),m=document.getElementById('mb');s?.classList.remove('open');if(b)b.hidden=true;if(m)m.setAttribute('aria-expanded','false')}
+function toggleDrawer(){document.getElementById('side')?.classList.contains('open')?closeDrawer():openDrawer()}
 devClass();addEventListener('resize',devClass);addEventListener('orientationchange',devClass);
 const DEF={ac:'#8b5cff',ac2:'#19e6ff',btn:'#8b5cff',hi:'#19e6ff',menu:'',sel:'',fx:40,rgb:0,speed:6,glow:50,cols:['#ff2bd6','#19e6ff','#8b5cff'],rgbOn:['btn'],combos:[]};
 const PRE=[['Violeta','#8b5cff','#19e6ff'],['Oceano','#2d8cff','#19e6c8'],['Esmeralda','#1fd18a','#7dffb6'],['Rubi','#ff3d6a','#ff9d5c'],['Âmbar','#ffb02e','#ff6a3d'],['Grafite','#8a93b8','#c3c9e6']];
@@ -230,7 +314,7 @@ function drawMsgs(keep){const e=$('#msgs'),top=e.scrollTop;e.innerHTML=S.msgs.ma
  return `<div class="m">${av(m)}<div style="min-width:0;flex:1"><b style="color:${esc(m.color)}">${esc(m.display)}</b><time>${new Date(m.created).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}</time>${m.edited?'<time>(editada)</time>':''}${m.reply?`<div class="rq">${m.rname?esc(m.rname)+': '+esc((m.rtext||'').slice(0,80)):'Mensagem apagada'}</div>`:''}${m.text?`<p>${esc(m.text)}</p>`:''}${m.att?(IMGX.test(m.att)?`<img class="at" loading="lazy" decoding="async" src="${esc(m.att)}" alt="">`:`<a class="fc" href="${esc(m.att)}" download="${esc(m.fname||'arquivo')}">${ic('file',18)}${esc(m.fname||'arquivo')}</a>`):''}</div><div class="act"><button class="ib" data-rp="${m.id}" title="Responder">${ic('reply',16)}</button>${mine?`<button class="ib" data-ed="${m.id}" title="Editar">${ic('edit',16)}</button>`:''}${mine||can('delete_msg')?`<button class="ib" data-del="${m.id}" title="Apagar">${ic('trash',16)}</button>`:''}</div></div>`}).join('')||'<p style="color:var(--mu);padding:20px">Nenhuma mensagem ainda.</p>';e.scrollTop=keep?top:1e9}
 function drawMem(){const g=(t,a)=>a.length?`<h5>${t} — ${a.length}</h5>`+a.map(m=>`<button class="mb ${m.presence=='offline'?'off':''}" data-u="${m.id}">${av(m,m.presence)}<span>${esc(m.display)}${m.role!='member'?` <small style="color:var(--mu)">${m.role}</small>`:''}</span></button>`).join(''):'';
  $('#mem').innerHTML=g('Online',S.mem.filter(m=>m.presence!='offline'))+g('Offline',S.mem.filter(m=>m.presence=='offline'))}
-async function openChan(id){S.cid=id;delete S.un[id];S.reply=null;drawRp();$('#nm').hidden=true;draw();const c=chn();if(c.type=='text')await loadMsgs();$('#side').classList.remove('open')}
+async function openChan(id){S.cid=id;delete S.un[id];S.reply=null;drawRp();$('#nm').hidden=true;draw();const c=chn();if(c.type=='text')await loadMsgs();closeDrawer()}
 const card=(u,extra='')=>`<div class="pc"><div class="bn" style="${u.banner?`background-image:url(${esc(u.banner)})`:`background:linear-gradient(135deg,${esc(u.color)},var(--ac2))`}"></div><div class="bd">${av(u,u.presence)}<h3 style="margin:8px 0 0">${esc(u.display)}</h3><div style="color:var(--mu)">@${esc(u.username)}</div>${u.status?`<div style="margin-top:8px">${esc(u.status)}</div>`:''}${u.bio?`<p style="color:var(--mu)">${esc(u.bio)}</p>`:''}${extra}</div></div>`;
 // ---- chamadas WebRTC
 // Diagnostics do not expose IP addresses, credentials, offers or ICE candidates.
@@ -346,7 +430,7 @@ async function adminUI(b){const [st,us,sv,rp]=await Promise.all(['stats','users'
  b.innerHTML=`<h2>Painel da plataforma</h2><p>${st.users} usuários · ${st.online} online · ${st.servers} servidores · ${st.channels} canais · ${st.messages} mensagens · ${st.reports} denúncias</p><h3>Usuários</h3><table>${us.map(u=>`<tr><td>${esc(u.username)}<br><small>${esc(u.email)}</small></td><td>${u.admin?'admin':u.suspended?'suspenso':'ativo'}</td><td>${u.admin?'':`<button class="btn g" data-susp="${u.id}" data-on="${u.suspended?0:1}">${u.suspended?'Reativar':'Suspender'}</button>`}</td></tr>`).join('')}</table><h3>Servidores</h3><table>${sv.map(s=>`<tr><td>${esc(s.name)}<br><small>dono: ${esc(s.owner)} · ${s.members} membros</small></td><td><button class="btn d" data-dsv="${s.id}">Excluir</button></td></tr>`).join('')||'<tr><td>Nenhum</td></tr>'}</table><h3>Denúncias</h3><table>${rp.map(r=>`<tr><td>${esc(r.username)}: ${esc(r.target)}<br><small>${esc(r.reason)}</small></td></tr>`).join('')||'<tr><td>Nenhuma</td></tr>'}</table>`}
 // ---- eventos
 document.addEventListener('click',async e=>{const t=e.target,c=s=>t.closest(s);let x;try{
- if(x=c('[data-sv]')){S.sid=+x.dataset.sv;S.cid=0;await loadSv()}
+ if(x=c('[data-sv]')){closeDrawer();S.sid=+x.dataset.sv;S.cid=0;await loadSv()}
  else if(x=c('[data-ch]'))openChan(+x.dataset.ch);
  else if(c('#vj'))vjoin();else if(c('#previewSound'))callSound('join',true);else if(c('#vt')){await testTurnRelay();if($('#debug-summary'))$('#debug-summary').textContent='Resultado exibido na notificação. Não compartilhe credenciais.';} else if(c('#va'))unlockRemoteAudio();else if(c('#vm')){V.muted=!V.muted;V.loc.getAudioTracks().forEach(t=>t.enabled=!V.muted);ctl()}else if(c('#vc'))vcam();else if(c('#vs'))vscr();else if(c('#vl'))vleave();
  else if(x=c('[data-del]'))await api('DELETE','/messages/'+x.dataset.del);
@@ -366,7 +450,7 @@ document.addEventListener('click',async e=>{const t=e.target,c=s=>t.closest(s);l
  else if(c('#trs')){TH=mk();applyTheme(TH);themeUI($('#sb'))}
  else if(c('#tsv')){S.me=await api('PATCH','/me',{theme:TH});TH=mk(S.me.theme);applyTheme(TH);toast('Aparência salva')}
  else if(c('#att'))$('#fl').click();
- else if(c('#mb'))$('#side').classList.toggle('open');
+ else if(c('#mb'))toggleDrawer(); else if(c('#drawer-backdrop'))closeDrawer();
  else if(c('#addsv'))modal('Servidor',`<label>Criar um servidor</label><input id="n1" placeholder="Nome do servidor" maxlength="40"><label>Ou entrar com um convite</label><input id="n2" placeholder="Código do convite">`,async()=>{const n=$('#n1').value.trim(),k=$('#n2').value.trim();if(k){const s=await api('POST','/join/'+k);S.sid=s.id}else if(n){const s=await api('POST','/servers',{name:n});S.sid=s.id}else return false;S.cid=0;await loadSv()},'Continuar');
  else if(c('#addch')){const cats=[...new Set(cur().channels.map(c=>c.cat))];modal('Novo canal',`<label>Tipo</label><select id="n3"><option value="text">Texto</option><option value="voice">Voz</option></select><label>Nome</label><input id="n1" maxlength="30"><label>Categoria</label><input id="n2" value="${esc(cats[0]||'Geral')}" list="cl"><datalist id="cl">${cats.map(k=>`<option>${esc(k)}</option>`).join('')}</datalist>`,async()=>{if(!$('#n1').value.trim())return false;await api('POST','/servers/'+S.sid+'/channels',{name:$('#n1').value,type:$('#n3').value,cat:$('#n2').value})})}
  else if(c('#sh')&&cur()){const s=cur();modal(esc(s.name),`${s.descr?`<p style="color:var(--mu)">${esc(s.descr)}</p>`:''}${can('edit')?`<label>Nome</label><input id="n1" value="${esc(s.name)}"><label>Descrição</label><input id="n2" value="${esc(s.descr)}"><label>Ícone</label><input type="file" id="n3" accept="image/*"><label>Banner</label><input type="file" id="n4" accept="image/*">`:''}`,async()=>{if(can('edit')){const b={name:$('#n1').value,descr:$('#n2').value};if($('#n3').files[0])b.icon=await up($('#n3').files[0]);if($('#n4').files[0])b.banner=await up($('#n4').files[0]);await api('PATCH','/servers/'+s.id,b)}},can('edit')?'Salvar':'Fechar',
@@ -391,6 +475,7 @@ document.addEventListener('click',async e=>{const t=e.target,c=s=>t.closest(s);l
  else if(x=c('[data-susp]')){await api('POST',`/admin/users/${x.dataset.susp}/suspend`,{on:+x.dataset.on});drawSet()}
  else if(x=c('[data-dsv]')){await api('DELETE','/admin/servers/'+x.dataset.dsv);drawSet();loadSv()}
 }catch(err){toast(err.message)}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeDrawer();if(!$('#ov').hidden)$('#ov').hidden=true}});
 document.addEventListener('change',async e=>{const t=e.target;try{
  if(t.dataset.k)draft[t.dataset.k]=t.value;
  else if(t.dataset.up){draft[t.dataset.up]=await up(t.files[0]);drawSet()}

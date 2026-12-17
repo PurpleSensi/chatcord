@@ -29,7 +29,7 @@ input,select,textarea{font:inherit;color:var(--tx);background:var(--bg0);border:
 #msgs{flex:1;overflow-y:auto;padding:10px 8px}.m{display:flex;gap:12px;padding:4px 14px;border-radius:10px;animation:fade .2s}.m:hover{background:var(--bg3)}.m p{margin:1px 0;white-space:pre-wrap;word-break:break-word}.m img.at{max-width:320px;max-height:240px;border-radius:10px;margin-top:4px;display:block}.m time{color:var(--mu);font-size:12px;margin-left:8px}.m .x{margin-left:auto;opacity:0}.m:hover .x{opacity:1}
 #in{margin:0 16px 16px;display:flex;gap:6px;background:var(--bg3);border-radius:14px;padding:4px 6px;align-items:center}#in input{border:0;background:none;box-shadow:none!important}
 #voice{flex:1;display:flex;flex-direction:column;background:radial-gradient(circle at 30% 0,#201058,#07070d 70%);min-height:0}#tiles{flex:1;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;padding:16px;align-content:center;overflow:auto}
-.tile{background:#101018;border-radius:16px;aspect-ratio:16/9;position:relative;overflow:hidden;box-shadow:0 0 0 3px transparent;transition:.15s;display:grid;place-items:center}.tile.sp{box-shadow:0 0 0 3px var(--gr),0 0 22px var(--gr)}.tile video{width:100%;height:100%;object-fit:contain}.tile span{position:absolute;left:10px;bottom:8px;background:#000a;padding:2px 10px;border-radius:8px;font-size:13px;color:#fff}
+.tile{background:#101018;border-radius:16px;aspect-ratio:16/9;position:relative;overflow:hidden;box-shadow:0 0 0 3px transparent;transition:.15s;display:grid;place-items:center}.tile.sp{box-shadow:0 0 0 3px var(--gr),0 0 22px var(--gr)}.tile video{width:100%;height:100%;object-fit:contain}.tile audio{position:absolute;left:8px;top:8px;width:calc(100% - 16px);height:34px;z-index:2}.call-status{font:12px system-ui;color:#c9c4da;text-align:center;padding:8px 12px}.call-status strong{color:#b0f0cf}.call-status button{margin-left:10px;padding:6px 12px;border-radius:9px;background:#7752d7;color:white;cursor:pointer}.tile span{position:absolute;left:10px;bottom:8px;background:#000a;padding:2px 10px;border-radius:8px;font-size:13px;color:#fff}
 #ctl{display:flex;gap:10px;justify-content:center;padding:14px;flex-wrap:wrap}#ctl .btn{background:#ffffff18;box-shadow:none}#ctl .on{background:#fff;color:#111}#ctl .lv{background:var(--rd)}
 #mem{background:var(--bg1);padding:16px 10px;overflow-y:auto;border-left:1px solid var(--ln)}#mem h5{margin:12px 6px 4px;color:var(--mu);font-size:11.5px;text-transform:uppercase;letter-spacing:.06em}.mb{display:flex;gap:10px;align-items:center;padding:5px 6px;border-radius:8px;cursor:pointer;width:100%}.mb:hover{background:var(--bg3)}.off{opacity:.45}
 #ov{position:fixed;inset:0;background:#000b;backdrop-filter:blur(5px);display:grid;place-items:center;z-index:9;padding:16px;animation:fade .2s}#md{background:var(--bg2);border:1px solid var(--ln);border-radius:18px;padding:22px;width:min(440px,100%);max-height:92vh;overflow:auto;box-shadow:0 0 40px #8b5cff33}
@@ -75,7 +75,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;borde
 <div id="me"><div class="av" id="mav"></div><div class="n" id="mnm"></div><button class="ib" id="bset" title="Configurações" data-ic="cog"></button></div></aside>
 <main id="main"><div id="mh"><button class="ib" id="mb" data-ic="menu"></button><span id="mt"></span><button class="ib" id="bmem" data-ic="users" style="margin-left:auto" title="Membros"></button></div><div id="msgs"></div>
 <button id="nm" class="btn" hidden>Novas mensagens</button><div id="ty"></div><div id="rp" hidden></div><form id="in"><button type="button" class="ib" id="att" title="Enviar arquivo" data-ic="clip"></button><input id="txt" autocomplete="off"><input type="file" id="fl" hidden><button class="btn" style="padding:8px 14px">Enviar</button></form>
-<div id="voice" hidden><div id="tiles"></div><div id="ctl"></div></div></main><aside id="mem"></aside></div>
+<div id="voice" hidden><div id="tiles"></div><div id="call-status" class="call-status" role="status" aria-live="polite"></div><div id="ctl"></div></div></main><aside id="mem"></aside></div>
 <div id="ov" hidden><div id="md"></div></div><div id="set" hidden></div><div id="toast" hidden></div>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -159,7 +159,7 @@ function connect(){ws=new WebSocket((location.protocol=='https:'?'wss://':'ws://
   else if(m.t=='refresh')loadSv(true);
   else if(m.t=='pres'){clearTimeout(pt);pt=setTimeout(async()=>{if(S.sid){[S.mem,S.occ]=await Promise.all([api('GET','/servers/'+S.sid+'/members'),api('GET','/servers/'+S.sid+'/voice')]);drawMem();draw()}},500)}
   else if(m.t=='vstate'){if(m.sid==S.sid){S.occ=m.occ;draw()}}
-  else if(m.t=='peers'&&V)m.peers.forEach(p=>mkpc(p.id,p.name,p.uid));
+  else if(m.t=='peers'&&V){m.peers.forEach(p=>mkpc(p.id,p.name,p.uid));callSummary()}
   else if(m.t=='sig')onSig(m.from,m.data,m.name,m.uid);
   else if(m.t=='forcemute'&&V){V.muted=true;V.loc.getAudioTracks().forEach(t=>t.enabled=false);ctl();toast('Você foi silenciado por '+m.by)}
   else if(m.t=='err')toast(m.m);
@@ -187,6 +187,10 @@ function drawMem(){const g=(t,a)=>a.length?`<h5>${t} — ${a.length}</h5>`+a.map
 async function openChan(id){S.cid=id;delete S.un[id];S.reply=null;drawRp();$('#nm').hidden=true;draw();const c=chn();if(c.type=='text')await loadMsgs();$('#side').classList.remove('open')}
 const card=(u,extra='')=>`<div class="pc"><div class="bn" style="${u.banner?`background-image:url(${esc(u.banner)})`:`background:linear-gradient(135deg,${esc(u.color)},var(--ac2))`}"></div><div class="bd">${av(u,u.presence)}<h3 style="margin:8px 0 0">${esc(u.display)}</h3><div style="color:var(--mu)">@${esc(u.username)}</div>${u.status?`<div style="margin-top:8px">${esc(u.status)}</div>`:''}${u.bio?`<p style="color:var(--mu)">${esc(u.bio)}</p>`:''}${extra}</div></div>`;
 // ---- chamadas WebRTC
+// Diagnostics do not expose IP addresses, credentials, offers or ICE candidates.
+function callStatus(t){const e=document.getElementById('call-status');if(e)e.textContent=t}
+function callSummary(){if(!V)return;const pp=Object.values(V.pcs);const states=pp.map(p=>p.pc.connectionState);const peers=pp.length;const connected=states.filter(s=>s==='connected').length;callStatus(`${peers} participante(s) remoto(s) | ${connected} conectado(s) | ${V.loc.getAudioTracks().length?'Microfone capturado':'Microfone indisponível'} | ${ICE.iceServers.some(x=>String(x.urls).includes('turn:')||String(x.urls).includes('turns:'))?'TURN configurado':'Sem TURN — redes diferentes podem falhar'}`)}
+async function unlockRemoteAudio(){let count=0;for(const e of document.querySelectorAll('.tile[data-p] audio, .tile[data-p] video')){e.muted=false;try{await e.play();count++}catch{e.controls=true}}toast(count?'Áudio remoto ativado.':'Sem áudio remoto disponível; verifique a conexão WebRTC.');callSummary()}
 // Chamadas WebRTC: media capture + perfect negotiation + buffered ICE candidates.
 let ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'}]};
 api('GET','/config').then(c=>{if(Array.isArray(c.ice)&&c.ice.length)ICE={iceServers:c.ice}}).catch(()=>{});
@@ -197,16 +201,16 @@ async function vjoin(){const c=chn();if(!c||c.type!=='voice')return;await vleave
  try{await waitSocket()}catch(e){toast(callError(e));return}
  const call={cid:c.id,pcs:{},vol:{},first:{},loc:new MediaStream(),scr:null,cam:null,muted:false};V=call;
  try{const a=await navigator.mediaDevices.getUserMedia({audio:mic()});if(V!==call){a.getTracks().forEach(t=>t.stop());return}a.getTracks().forEach(t=>call.loc.addTrack(t))}catch(e){toast('Você entrou sem microfone: '+callError(e))}
- if(V!==call)return;draw();tile('me',call.loc,S.me.display+' (você)',true);ctl();if(!wsend({t:'vjoin',cid:c.id}))toast('Erro ao entrar na chamada: WebSocket desconectado')}
+ if(V!==call)return;draw();tile('me',call.loc,S.me.display+' (você)',true);ctl();if(!wsend({t:'vjoin',cid:c.id}))toast('Erro ao entrar na chamada: WebSocket desconectado');callSummary()}
 function ctl(){if(!V)return;const b=(id,t,on,i,c='')=>`<button class="btn ${on?'on':''} ${c}" id="${id}">${ic(i,18)}<span>${t}</span></button>`;
- $('#ctl').innerHTML=b('vm',V.muted?'Mutado':'Microfone',V.muted,V.muted?'micoff':'mic')+b('vc',V.cam?'Câmera ligada':'Câmera',!!V.cam,'cam')+(CAP.screen?b('vs',V.scr?'Parar tela':'Compartilhar tela',!!V.scr,'mon'):'')+b('vl','Sair',0,'phone','lv')}
+ $('#ctl').innerHTML=b('vm',V.muted?'Mutado':'Microfone',V.muted,V.muted?'micoff':'mic')+b('vc',V.cam?'Câmera ligada':'Câmera',!!V.cam,'cam')+(CAP.screen?b('vs',V.scr?'Parar tela':'Compartilhar tela',!!V.scr,'mon'):'')+b('va','Ativar áudio',false,'vol')+b('vl','Sair',0,'phone','lv')}
 function sig(to,data){if(!wsend({t:'sig',to,data}))console.warn('Sinalização não enviada: WebSocket fechado')}
 function mkpc(id,name,uid){if(!V||!id)return null;if(V.pcs[id])return V.pcs[id];const pc=new RTCPeerConnection(ICE),p=V.pcs[id]={pc,name,uid,polite:myId<id,mk:false,ig:false,pending:[],remote:new MediaStream()};
- pc.onconnectionstatechange=()=>{const state=pc.connectionState;document.querySelectorAll(`.tile[data-p="${id}"] em`).forEach(e=>e.textContent=state==='connected'?'':state==='failed'?'Sem conexão (verifique TURN)':state==='closed'?'':state==='new'||state==='connecting'?'Conectando...':'Reconectando...');if(state==='failed'){toast('Não foi possível estabelecer ligação. Pode ser necessário configurar servidor TURN.');try{pc.restartIce()}catch{}}};
- pc.oniceconnectionstatechange=()=>{if(pc.iceConnectionState==='disconnected')setTimeout(()=>{if(pc.iceConnectionState==='disconnected')try{pc.restartIce()}catch{}},2500)};
+ pc.onconnectionstatechange=()=>{const state=pc.connectionState;callSummary();document.querySelectorAll(`.tile[data-p="${id}"] em`).forEach(e=>e.textContent=state==='connected'?'':state==='failed'?'Sem conexão (verifique TURN)':state==='closed'?'':state==='new'||state==='connecting'?'Conectando...':'Reconectando...');if(state==='failed'){toast('Não foi possível estabelecer ligação. Pode ser necessário configurar servidor TURN.');try{pc.restartIce()}catch{}}};
+ pc.oniceconnectionstatechange=()=>{callSummary();if(pc.iceConnectionState==='disconnected')setTimeout(()=>{if(pc.iceConnectionState==='disconnected')try{pc.restartIce()}catch{}},2500)};
  pc.onicecandidate=e=>{if(e.candidate)sig(id,{c:e.candidate.toJSON()})};
  pc.ontrack=e=>{const stream=e.streams?.[0];if(stream){const first=V.first[id]??=stream.id;tile(stream.id,stream,stream.id===first?p.name:'Tela de '+p.name,false,id)}else{if(!p.remote.getTracks().includes(e.track))p.remote.addTrack(e.track);tile('remote-'+id,p.remote,p.name,false,id)};
-  const v=document.querySelector(`.tile[data-p="${id}"] video`);if(v){v.muted=false;v.play().catch(()=>{toast('Áudio bloqueado pelo navegador. Clique na chamada para ativar.');v.setAttribute('controls','')})}};
+  callSummary()};
  V.loc.getTracks().forEach(t=>pc.addTrack(t,V.loc));if(V.scr)V.scr.getTracks().forEach(t=>pc.addTrack(t,V.scr));if(!V.loc.getAudioTracks().length)pc.addTransceiver('audio',{direction:'recvonly'});
  pc.onnegotiationneeded=async()=>{try{p.mk=true;await pc.setLocalDescription();sig(id,{d:pc.localDescription})}catch(e){console.warn('Negociação WebRTC',e);toast('Falha na negociação da chamada: '+callError(e))}finally{p.mk=false}};
  return p}
@@ -214,20 +218,34 @@ async function onSig(from,data,name,uid){if(!V||!data)return;const p=V.pcs[from]
  try{if(data.d){const collision=data.d.type==='offer'&&(p.mk||pc.signalingState!=='stable');p.ig=!p.polite&&collision;if(p.ig)return;
   await pc.setRemoteDescription(data.d);for(const c of p.pending.splice(0))await pc.addIceCandidate(c).catch(e=>console.warn('ICE atrasado',e));
   if(data.d.type==='offer'){await pc.setLocalDescription();sig(from,{d:pc.localDescription})}}
- else if(data.c){if(!pc.remoteDescription){if(p.pending.length<100)p.pending.push(data.c)}else await pc.addIceCandidate(data.c)}}catch(e){console.warn('Sinalização WebRTC',e);toast('Falha na sinalização de voz: '+callError(e))}}
-function tile(id,stream,name,mine,peer){let d=[...document.querySelectorAll('.tile')].find(x=>x.dataset.s===String(id));if(!d){d=document.createElement('div');d.className='tile';d.dataset.s=id;if(peer)d.dataset.p=peer;
- d.innerHTML=`<video autoplay playsinline ${mine?'muted':''}></video><span>${esc(name)}</span><em class="bad"></em>${peer?`<div class="tc"><input type="range" min="0" max="1" step="0.05" value="${V.vol[peer]??1}" data-pv="${peer}" title="Volume">${can('kick')?`<button class="ib" data-vm="${peer}" title="Silenciar participante">${ic('micoff',16)}</button>`:''}</div>`:''}`;$('#tiles').append(d);
- stream.onremovetrack=()=>{if(!stream.getTracks().length)d.remove()};if(stream.getAudioTracks().length)spk(stream,d)}
- const v=d.querySelector('video');v.srcObject=stream;v.muted=!!mine;v.volume=mine?0:Math.min(1,(V.vol[peer]??1)*pref.vol);if(pref.out&&v.setSinkId)v.setSinkId(pref.out).catch(()=>{});v.play().catch(()=>{if(!mine){v.controls=true;v.title='Clique para reproduzir áudio';}})}
+ else if(data.c){if(p.ig)return;if(!pc.remoteDescription){if(p.pending.length<100)p.pending.push(data.c)}else await pc.addIceCandidate(data.c)}}catch(e){console.warn('Sinalização WebRTC',e);toast('Falha na sinalização de voz: '+callError(e))}}
+function tile(id,stream,name,mine,peer){
+ let d=[...document.querySelectorAll('.tile')].find(x=>x.dataset.s===String(id));
+ if(!d){d=document.createElement('div');d.className='tile';d.dataset.s=id;if(peer)d.dataset.p=peer;
+ d.innerHTML=`<video autoplay playsinline ${mine?'muted':''}></video><audio autoplay playsinline></audio><span>${esc(name)}</span><em class="bad"></em>${peer?`<div class="tc"><input type="range" min="0" max="1" step="0.05" value="${V.vol[peer]??1}" data-pv="${peer}" title="Volume"></div>`:''}`;
+ $('#tiles').append(d);stream.onremovetrack=()=>{if(!stream.getTracks().length)d.remove()};if(stream.getAudioTracks().length)spk(stream,d)
+ }
+ const v=d.querySelector('video'),a=d.querySelector('audio');
+ const audioTracks=stream.getAudioTracks(),videoTracks=stream.getVideoTracks();
+ // Avoid double playback: video is always muted; only the audio element plays remote sound.
+ v.muted=true;v.srcObject=videoTracks.length?new MediaStream(videoTracks):null;
+ v.hidden=!videoTracks.length;
+ a.muted=!!mine;a.srcObject=audioTracks.length?new MediaStream(audioTracks):null;
+ a.volume=mine?0:Math.min(1,(V.vol[peer]??1)*pref.vol);
+ if(pref.out&&a.setSinkId)a.setSinkId(pref.out).catch(()=>{});
+ if(audioTracks.length&&!mine)a.play().catch(()=>{a.controls=true;toast('O navegador bloqueou o áudio: clique em Ativar áudio.');});
+ if(videoTracks.length)v.play().catch(()=>{v.controls=true});
+ callSummary();
+}
 function spk(stream,el){try{const a=new AudioContext(),an=a.createAnalyser();an.fftSize=256;a.createMediaStreamSource(stream).connect(an);const b=new Uint8Array(128);(function l(){if(!el.isConnected){a.close();return}an.getByteFrequencyData(b);el.classList.toggle('sp',b.reduce((x,y)=>x+y,0)/128>16);requestAnimationFrame(l)})()}catch{}}
-function dropPeer(id){const p=V?.pcs[id];if(p){p.pc.close();delete V.pcs[id]}document.querySelectorAll(`.tile[data-p="${id}"]`).forEach(e=>e.remove())}
+function dropPeer(id){const p=V?.pcs[id];if(p){p.pc.close();delete V.pcs[id]}document.querySelectorAll(`.tile[data-p="${id}"]`).forEach(e=>e.remove());callSummary()}
 function addTr(stream,t){Object.values(V.pcs).forEach(p=>p.pc.addTrack(t,stream))}
 function rmTr(t){Object.values(V.pcs).forEach(p=>p.pc.getSenders().filter(s=>s.track===t).forEach(s=>p.pc.removeTrack(s)))}
 async function vcam(){if(!V)return;if(V.cam){V.cam.getTracks().forEach(t=>{rmTr(t);V.loc.removeTrack(t);t.stop()});V.cam=null}else try{V.cam=await navigator.mediaDevices.getUserMedia({video:pref.cam?{deviceId:{exact:pref.cam}}:true});V.cam.getTracks().forEach(t=>{V.loc.addTrack(t);addTr(V.loc,t)})}catch(e){toast('Câmera: '+callError(e))}ctl()}
-async function vscr(){if(!V)return;if(V.scr){V.scr.getTracks().forEach(t=>{rmTr(t);t.stop()});document.querySelector('.tile[data-s="scr"]')?.remove();V.scr=null}else try{if(!navigator.mediaDevices?.getDisplayMedia)throw new DOMException('Navegador não permite compartilhar tela','NotSupportedError');const s=await navigator.mediaDevices.getDisplayMedia({video:{height:{ideal:pref.q||720},frameRate:{ideal:30}},audio:true});if(!V){s.getTracks().forEach(t=>t.stop());return}V.scr=s;s.getTracks().forEach(t=>addTr(s,t));tile('scr',s,'Tela de '+S.me.display,true);s.getVideoTracks()[0].onended=()=>{if(V?.scr===s)vscr()}}catch(e){toast('Compartilhar tela: '+callError(e))}ctl()}
-async function vleave(){if(!V)return;wsend({t:'vleave'});Object.values(V.pcs).forEach(p=>p.pc.close());[V.loc,V.cam,V.scr].forEach(s=>s&&s.getTracks().forEach(t=>t.stop()));V=null;$('#tiles').innerHTML='';draw()}
+async function vscr(){if(!V)return;if(V.scr){V.scr.getTracks().forEach(t=>{rmTr(t);t.stop()});document.querySelector('.tile[data-s="scr"]')?.remove();V.scr=null}else try{if(!navigator.mediaDevices?.getDisplayMedia)throw new DOMException('Navegador não permite compartilhar tela','NotSupportedError');const s=await navigator.mediaDevices.getDisplayMedia({video:{height:{ideal:pref.q||720},frameRate:{ideal:30}},audio:false});if(!V){s.getTracks().forEach(t=>t.stop());return}V.scr=s;s.getTracks().forEach(t=>addTr(s,t));tile('scr',s,'Tela de '+S.me.display,true);s.getVideoTracks()[0].onended=()=>{if(V?.scr===s)vscr()}}catch(e){toast('Compartilhar tela: '+callError(e))}ctl()}
+async function vleave(){if(!V)return;wsend({t:'vleave'});Object.values(V.pcs).forEach(p=>p.pc.close());[V.loc,V.cam,V.scr].forEach(s=>s&&s.getTracks().forEach(t=>t.stop()));V=null;$('#tiles').innerHTML='';callStatus('');draw()}
 // Clique direto em um vídeo remoto ativa reprodução quando autoplay for bloqueado.
-document.addEventListener('click',e=>{const v=e.target.closest?.('.tile[data-p] video');if(v){v.muted=false;v.play().catch(()=>{})}});
+document.addEventListener('click',e=>{const d=e.target.closest?.('.tile[data-p]');if(d){const a=d.querySelector('audio');if(a){a.muted=false;a.play().catch(()=>{})}}});
 // ---- configurações
 const SEC={conta:'Minha conta',perfil:'Perfil',priv:'Privacidade',apar:'Personalização da Interface',voz:'Voz e vídeo',sis:'Dispositivo'};let sec='perfil',draft={};
 function openSet(s){sec=s||sec;draft={};$('#set').hidden=false;drawSet()}
@@ -246,7 +264,7 @@ async function adminUI(b){const [st,us,sv,rp]=await Promise.all(['stats','users'
 document.addEventListener('click',async e=>{const t=e.target,c=s=>t.closest(s);let x;try{
  if(x=c('[data-sv]')){S.sid=+x.dataset.sv;S.cid=0;await loadSv()}
  else if(x=c('[data-ch]'))openChan(+x.dataset.ch);
- else if(c('#vj'))vjoin();else if(c('#vm')){V.muted=!V.muted;V.loc.getAudioTracks().forEach(t=>t.enabled=!V.muted);ctl()}else if(c('#vc'))vcam();else if(c('#vs'))vscr();else if(c('#vl'))vleave();
+ else if(c('#vj'))vjoin();else if(c('#va'))unlockRemoteAudio();else if(c('#vm')){V.muted=!V.muted;V.loc.getAudioTracks().forEach(t=>t.enabled=!V.muted);ctl()}else if(c('#vc'))vcam();else if(c('#vs'))vscr();else if(c('#vl'))vleave();
  else if(x=c('[data-del]'))await api('DELETE','/messages/'+x.dataset.del);
  else if(x=c('[data-rp]')){S.reply=S.msgs.find(m=>m.id==x.dataset.rp);drawRp();$('#txt').focus()}
  else if(c('#rpx')){S.reply=null;drawRp()}
@@ -294,7 +312,7 @@ document.addEventListener('change',async e=>{const t=e.target;try{
  else if(t.dataset.up){draft[t.dataset.up]=await up(t.files[0]);drawSet()}
  else if(t.id=='ho'){S.me=await api('PATCH','/me',{hide_online:t.checked})}
  else if(t.id=='th'){pref.theme=t.value;applyPref()}else if(t.id=='ac'){pref.ac=t.value;applyPref()}
- else if(t.id=='do'){pref.out=t.value;applyPref();document.querySelectorAll('.tile video').forEach(v=>v.setSinkId&&v.setSinkId(pref.out))}else if(t.id=='dq'){pref.q=+t.value;applyPref()}else if(t.id=='dm'){pref.mic=t.value;applyPref()}else if(t.id=='dc2'){pref.cam=t.value;applyPref()}else if(t.id=='vo'){pref.vol=+t.value;applyPref();document.querySelectorAll('.tile video').forEach(v=>v.volume=pref.vol)}
+ else if(t.id=='do'){pref.out=t.value;applyPref();document.querySelectorAll('.tile audio').forEach(v=>v.setSinkId&&v.setSinkId(pref.out))}else if(t.id=='dq'){pref.q=+t.value;applyPref()}else if(t.id=='dm'){pref.mic=t.value;applyPref()}else if(t.id=='dc2'){pref.cam=t.value;applyPref()}else if(t.id=='vo'){pref.vol=+t.value;applyPref();document.querySelectorAll('.tile audio').forEach(v=>v.volume=pref.vol)}
  else if(t.id=='fl'&&t.files[0]){try{const f=await upf(t.files[0]);const m=await api('POST','/channels/'+S.cid+'/messages',{text:'',att:f.url,fname:f.name,reply:S.reply?.id});gotMsg(m);S.reply=null;drawRp();t.value=''}catch(e){toast(e.message)}}
 }catch(err){toast(err.message)}});
 $('#in').onsubmit=async e=>{e.preventDefault();const v=$('#txt').value.trim(),cid=S.cid;if(!v||!cid)return;const b=$('#in button[type=submit]')||$('#in button:last-child');b.disabled=true;try{const m=await api('POST','/channels/'+cid+'/messages',{text:v,reply:S.reply?.id});if(S.cid===cid)gotMsg(m);$('#txt').value='';S.reply=null;drawRp()}catch(err){toast('Não foi possível enviar: '+err.message)}finally{b.disabled=false}};

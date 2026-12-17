@@ -64,6 +64,52 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;borde
 .dev-mobile #app{grid-template-columns:60px 1fr}.dev-mobile #side{display:none}.dev-mobile #side.open{display:flex;position:fixed;left:60px;top:0;bottom:0;width:250px;z-index:5}.dev-mobile #mem{display:none}
 .dev-mobile .btn,.dev-mobile .ib,.dev-mobile .ch{min-height:44px}.dev-mobile #ctl .btn span{display:none}.dev-mobile #set{grid-template-columns:1fr}.dev-mobile #set nav{flex-direction:row;overflow-x:auto;padding:10px}.dev-mobile #set nav h6{display:none}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Chatcord Studio v8 — interface de produção, inspirada em padrões modernos de comunicação. */
+:root{--bg0:#15151a;--bg1:#222329;--bg2:#303139;--bg3:#383a44;--bg4:#484a55;--tx:#f2f3f8;--mu:#abb0c0;--ln:#464955;--ac:#7289ff;--ac2:#b5a8ff;--gr:#36c894;--rd:#ef465e}
+body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;letter-spacing:.003em}
+#app{grid-template-columns:72px 260px minmax(0,1fr) 235px}
+#rail{background:#15151a;border-right:1px solid #ffffff0a;gap:12px;padding-top:18px}
+.sv{border-radius:17px;width:48px;height:48px;transition:border-radius .17s,background .17s;box-shadow:none!important}
+.sv.on{border-radius:14px!important;background:var(--ac);box-shadow:0 0 0 2px #ffffff16!important}
+#side{background:var(--bg1);border-right:0}
+#sh{padding:19px 17px;min-height:64px;border-bottom:1px solid #ffffff0f;font-size:15px;letter-spacing:.01em}
+#chs{padding:12px 9px} .cat{padding:20px 9px 8px;color:#9ca1b1;font-size:11px}
+.ch{padding:10px 12px;margin:2px 0;font-size:14px;border-radius:9px;min-height:39px;transition:background .12s,color .12s}
+.ch.on{background:color-mix(in srgb,var(--ac) 17%,var(--bg3));color:#fff;font-weight:650}
+.ch:hover:not(.on){background:#ffffff10}
+.vu{padding:4px 8px 6px 43px;font-size:12px}
+#me{margin:8px;background:#18191f;border:1px solid #ffffff10;border-radius:11px;padding:9px}
+#main{background:var(--bg2)} #mh{height:63px;padding:0 23px;border-bottom:1px solid #ffffff15;font-size:16px;box-shadow:0 1px 2px #0002}
+#msgs{padding:18px 12px 10px}.m{padding:7px 14px;border-radius:8px}.m:hover{background:#ffffff09}
+#in{background:#40424d;margin:0 20px 22px;border-radius:12px;padding:7px 9px}#in input{font-size:14px}
+#mem{background:#2b2c34;border-left:1px solid #ffffff08;padding:18px 10px}
+.btn{background:var(--ac);border-radius:9px;box-shadow:none;transition:background .15s,transform .15s}.btn:hover{filter:none;background:color-mix(in srgb,var(--ac) 84%,white)}.btn.g{background:#474956}
+#auth{background:radial-gradient(ellipse at 40% 0%,#293767,transparent 60%),#16171e}
+#voice{background:radial-gradient(ellipse at 55% 15%,#2d304c 0%,#22232b 63%,#1e2027 100%)}
+.voice-head{padding:17px 24px 5px;display:flex;justify-content:space-between;gap:15px;align-items:center}
+.voice-head h2{font-size:19px;font-weight:750;margin:0}.voice-head p{margin:3px 0 0;font-size:12px;color:#b6bac9}
+.voice-live{display:inline-flex;align-items:center;gap:7px;background:#35c68e16;color:#86e9bf;border:1px solid #53dc9d35;padding:7px 12px;border-radius:999px;font-size:12px;font-weight:650;white-space:nowrap}
+.voice-live:before{content:'';width:7px;height:7px;border-radius:50%;background:#49d29c;box-shadow:0 0 8px #49d29c80}
+#tiles{gap:14px;padding:22px 26px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));align-content:center}
+.tile{background:linear-gradient(140deg,#252631,#303343);border:1px solid #ffffff12;border-radius:17px;box-shadow:0 8px 25px #0003;min-height:185px;max-height:560px}
+.tile.sp{box-shadow:0 0 0 2px #37d49b,0 0 28px #25b98529}
+.tile>span{background:#101116ce;border:1px solid #ffffff0c;padding:5px 12px;border-radius:9px;bottom:11px;left:11px;font-size:13px;font-weight:650}
+.tile em.bad{background:#101116d6;color:#dbb581;border-radius:8px}
+#call-status{display:none!important}
+.voice-footnote{text-align:center;font-size:11px;color:#9096a7;padding:0 14px 8px}
+#ctl{padding:15px 12px 21px;background:#1a1b23aa;border-top:1px solid #ffffff12;gap:10px}
+#ctl .btn{display:flex;flex-direction:column;gap:5px;min-width:74px;height:65px;padding:9px 13px;justify-content:center;background:#383a47;border:1px solid #ffffff15;border-radius:12px;font-size:11px;font-weight:650}
+#ctl .btn:hover{background:#515363}#ctl .btn.on{color:#fff;background:#6363a1}#ctl .btn.lv{background:#d63e54;border-color:#e85a6a;color:#fff;min-width:78px}#ctl .btn.lv:hover{background:#f0516a}
+#ctl .btn svg{height:21px;width:21px}
+.voice-intro{margin:auto;text-align:center;padding:30px;max-width:420px}.voice-intro .voice-symbol{font-size:38px;display:grid;place-items:center;margin:0 auto 13px;width:80px;height:80px;border-radius:25px;background:#7185ff2a;color:#c5cfff}
+.voice-intro h2{font-size:25px;margin:0 0 5px}.voice-intro p{color:var(--mu);margin:0 0 25px;font-size:14px}
+.voice-intro .btn{padding:13px 23px}
+.diagnostic-panel{margin-top:24px;border:1px solid var(--ln);border-radius:13px;padding:16px;background:var(--bg3)}
+.diagnostic-panel details>summary{cursor:pointer;font-weight:700;padding:4px 0}.diagnostic-panel p{font-size:13px;color:var(--mu)}
+@media(max-width:1000px){#app{grid-template-columns:68px 228px minmax(0,1fr)}}
+@media(max-width:640px){#app{grid-template-columns:58px minmax(0,1fr)}#tiles{padding:10px;grid-template-columns:1fr}#ctl{gap:5px;padding:10px 5px}#ctl .btn{min-width:58px;height:57px;padding:7px;font-size:10px}.voice-head{padding:13px}.voice-head h2{font-size:16px}}
+.dev-mobile #ctl .btn span{display:block;font-size:9px}
 </style></head><body>
 <div id="auth" hidden><form id="af" class="neon"><h1>Chatcord</h1><p style="color:var(--mu);margin:0 0 8px" id="at"></p>
 <div id="f1"><label>Usuário</label><input name="username" autocomplete="username"></div><div id="f0"><label>E-mail</label><input name="email" type="email" autocomplete="email"></div>
@@ -75,7 +121,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;borde
 <div id="me"><div class="av" id="mav"></div><div class="n" id="mnm"></div><button class="ib" id="bset" title="Configurações" data-ic="cog"></button></div></aside>
 <main id="main"><div id="mh"><button class="ib" id="mb" data-ic="menu"></button><span id="mt"></span><button class="ib" id="bmem" data-ic="users" style="margin-left:auto" title="Membros"></button></div><div id="msgs"></div>
 <button id="nm" class="btn" hidden>Novas mensagens</button><div id="ty"></div><div id="rp" hidden></div><form id="in"><button type="button" class="ib" id="att" title="Enviar arquivo" data-ic="clip"></button><input id="txt" autocomplete="off"><input type="file" id="fl" hidden><button class="btn" style="padding:8px 14px">Enviar</button></form>
-<div id="voice" hidden><div id="tiles"></div><div id="call-status" class="call-status" role="status" aria-live="polite"></div><div id="ctl"></div></div></main><aside id="mem"></aside></div>
+<div id="voice" hidden><div class="voice-head"><div><h2 id="voice-name">Sala de voz</h2><p>Converse e compartilhe com seus amigos</p></div><div class="voice-live">Em chamada</div></div><div id="tiles"></div><div id="call-status" class="call-status" role="status" aria-live="polite"></div><div class="voice-footnote">Conexão protegida • Voz e compartilhamento em tempo real</div><div id="ctl"></div></div></main><aside id="mem"></aside></div>
 <div id="ov" hidden><div id="md"></div></div><div id="set" hidden></div><div id="toast" hidden></div>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -121,7 +167,7 @@ document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
  else if(d.rc){TH.cols[+d.rc]=t.value;applyTheme(TH)}
  else if(t.id=='fx'||t.id=='sp'||t.id=='gl'){TH[{fx:'fx',sp:'speed',gl:'glow'}[t.id]]=+t.value;const l=$('#'+{fx:'fxv',sp:'spv',gl:'glv'}[t.id]);if(l)l.textContent=t.value;applyTheme(TH)}
  else if(t.id=='txt'&&S.cid&&Date.now()-lt>2500){lt=Date.now();wsend({t:'typing',cid:S.cid})}});
-document.addEventListener('change',e=>{const t=e.target,d=t.dataset;
+document.addEventListener('change',e=>{const t=e.target,d=t.dataset;if(t.id==='sounds'){pref.sounds=t.checked;localStorage.setItem('pref',JSON.stringify(pref));if(t.checked)callSound('join',true);return;} 
  if(d.tt){const x=hexOf(t.value);if(x)TH[d.tt]=x;else if(!t.value&&(d.tt=='menu'||d.tt=='sel'))TH[d.tt]='';else toast('Cor inválida');applyTheme(TH);if($('#sb'))themeUI($('#sb'))}
  else if(t.id=='rg'){TH.rgb=t.checked?1:0;applyTheme(TH)}
  else if(d.ro){TH.rgbOn=t.checked?[...new Set([...TH.rgbOn,d.ro])]:TH.rgbOn.filter(k=>k!=d.ro);applyTheme(TH)}});
@@ -177,7 +223,7 @@ function draw(){const s=cur();
  $('#sn').textContent=s.name;const cats=[...new Set(s.channels.map(c=>c.cat))];
  $('#chs').innerHTML=cats.map(k=>`<div class="cat">${esc(k)}</div>`+s.channels.filter(c=>c.cat==k).map(c=>`<button class="ch ${c.id==S.cid?'on':''}" data-ch="${c.id}">${ic(c.type=='text'?'hash':'vol',16)}<span style="flex:1;text-align:left">${esc(c.name)}</span>${S.un[c.id]?`<b class="bg">${S.un[c.id]}</b>`:''}</button>${c.type=='voice'?(S.occ[c.id]||[]).map(o=>`<div class="vu">${esc(o.name)}</div>`).join(''):''}`).join('')).join('')+(can('channels')?`<button class="ch" id="addch">${ic('plus',16)}&nbsp;Novo canal</button>`:'');
  const c=chn(),inV=c&&V&&V.cid==c.id;$('#mt').textContent=c?(c.type=='text'?'# ':'')+c.name:'';
- $('#msgs').hidden=$('#in').hidden=!c||c.type!='text';$('#voice').hidden=!(c&&c.type=='voice'&&inV);if(c&&c.type=='voice'&&!inV){$('#msgs').hidden=false;$('#msgs').innerHTML=`<div style="margin:auto;text-align:center;padding:60px"><h2>${esc(c.name)}</h2><p style="color:var(--mu)">Canal de voz e vídeo.</p><button class="btn" id="vj">Entrar na chamada</button></div>`}
+ $('#msgs').hidden=$('#in').hidden=!c||c.type!='text';$('#voice').hidden=!(c&&c.type=='voice'&&inV);if(inV)$('#voice-name').textContent=c.name;if(c&&c.type=='voice'&&!inV){$('#msgs').hidden=false;$('#msgs').innerHTML=`<section class="voice-intro"><div class="voice-symbol">${ic('vol',35)}</div><h2>${esc(c.name)}</h2><p>Entre na conversa para falar com seus amigos e compartilhar sua tela.</p><button class="btn" id="vj">${ic('vol',19)} Entrar na chamada</button></section>`}
  if(c&&c.type=='text')$('#txt').placeholder='Enviar mensagem em #'+c.name}
 const IMGX=/\.(png|jpe?g|gif|webp)$/i;
 function drawMsgs(keep){const e=$('#msgs'),top=e.scrollTop;e.innerHTML=S.msgs.map(m=>{const mine=m.uid==S.me.id;
@@ -216,11 +262,29 @@ async function vjoin(){const c=chn();if(!c||c.type!=='voice')return;await vleave
  if(!ICE_INFO.turn)toast('Sem servidor TURN: teste primeiro na mesma rede; conexões entre redes podem falhar.');
  const call={cid:c.id,pcs:{},vol:{},first:{},loc:new MediaStream(),scr:null,cam:null,muted:false};V=call;
  try{const a=await navigator.mediaDevices.getUserMedia({audio:mic()});if(V!==call){a.getTracks().forEach(t=>t.stop());return}a.getTracks().forEach(t=>call.loc.addTrack(t))}catch(e){toast('Você entrou sem microfone: '+callError(e))}
- if(V!==call)return;draw();tile('me',call.loc,S.me.display+' (você)',true);ctl();if(!wsend({t:'vjoin',cid:c.id}))toast('Erro ao entrar na chamada: WebSocket desconectado');callSummary()}
+ if(V!==call)return;draw();tile('me',call.loc,S.me.display+' (você)',true);ctl();if(!wsend({t:'vjoin',cid:c.id}))toast('Erro ao entrar na chamada: WebSocket desconectado');else callSound('join');callSummary()}
+// Sons originais curtos, produzidos localmente pelo navegador, sem arquivos externos.
+let soundContext=null;
+function callSound(kind='join',force=false){
+ if(!force&&pref.sounds===false)return;
+ try{
+  const Ctx=window.AudioContext||window.webkitAudioContext;
+  if(!Ctx)return;
+  soundContext??=new Ctx();if(soundContext.state==='suspended')soundContext.resume().catch(()=>{});
+  const now=soundContext.currentTime+.02;
+  const pitches=kind==='leave'?[520,390]:kind==='peer'?[440,560]:[420,560,720];
+  pitches.forEach((freq,i)=>{
+   const osc=soundContext.createOscillator(),gain=soundContext.createGain();
+   const t=now+i*.075;osc.type='sine';osc.frequency.setValueAtTime(freq,t);
+   gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(.065,t+.012);gain.gain.exponentialRampToValueAtTime(.0001,t+.14);
+   osc.connect(gain);gain.connect(soundContext.destination);osc.start(t);osc.stop(t+.16);
+  });
+ }catch(e){console.debug('Som de chamada indisponível',e)}
+}
 function ctl(){if(!V)return;const b=(id,t,on,i,c='')=>`<button class="btn ${on?'on':''} ${c}" id="${id}">${ic(i,18)}<span>${t}</span></button>`;
- $('#ctl').innerHTML=b('vm',V.muted?'Mutado':'Microfone',V.muted,V.muted?'micoff':'mic')+b('vc',V.cam?'Câmera ligada':'Câmera',!!V.cam,'cam')+(CAP.screen?b('vs',V.scr?'Parar tela':'Compartilhar tela',!!V.scr,'mon'):'')+b('va','Ativar áudio',false,'vol')+b('vt','Testar TURN',false,'wifi')+b('vl','Sair',0,'phone','lv')}
+ $('#ctl').innerHTML=b('vm',V.muted?'Ativar microfone':'Microfone',V.muted,V.muted?'micoff':'mic')+b('vc',V.cam?'Desligar câmera':'Câmera',!!V.cam,'cam')+(CAP.screen?b('vs',V.scr?'Parar tela':'Compartilhar',!!V.scr,'mon'):'')+b('va','Ativar som',false,'vol')+b('vl','Desconectar',0,'phone','lv')}
 function sig(to,data){if(!wsend({t:'sig',to,data}))console.warn('Sinalização não enviada: WebSocket fechado')}
-function mkpc(id,name,uid){if(!V||!id)return null;if(V.pcs[id])return V.pcs[id];const pc=new RTCPeerConnection(ICE),p=V.pcs[id]={pc,name,uid,polite:myId<id,mk:false,ig:false,answerPending:false,pending:[],remote:new MediaStream()};
+function mkpc(id,name,uid){if(!V||!id)return null;if(V.pcs[id])return V.pcs[id];callSound('peer');const pc=new RTCPeerConnection(ICE),p=V.pcs[id]={pc,name,uid,polite:myId<id,mk:false,ig:false,answerPending:false,pending:[],remote:new MediaStream()};
  pc.onconnectionstatechange=()=>{const state=pc.connectionState;callSummary();document.querySelectorAll(`.tile[data-p="${id}"] em`).forEach(e=>e.textContent=state==='connected'?'':state==='failed'?'Sem conexão (verifique TURN)':state==='closed'?'':state==='new'||state==='connecting'?'Conectando...':'Reconectando...');if(state==='failed'){toast('Não foi possível estabelecer ligação. Pode ser necessário configurar servidor TURN.');try{pc.restartIce()}catch{}}};
  pc.oniceconnectionstatechange=()=>{callSummary();if(['disconnected','failed'].includes(pc.iceConnectionState))setTimeout(()=>{if(V?.pcs[id]===p&&['disconnected','failed'].includes(pc.iceConnectionState))try{pc.restartIce()}catch{}},3000)};
  setTimeout(()=>{if(V?.pcs[id]===p&&['new','connecting'].includes(pc.connectionState))toast(ICE_INFO.turn?'Chamada ainda conectando. Verifique a rede e os indicadores ICE.':'Chamada sem TURN continua conectando. Configure um servidor TURN no Render.')},20000);
@@ -258,12 +322,12 @@ function tile(id,stream,name,mine,peer){
  callSummary();
 }
 function spk(stream,el){try{const a=new AudioContext(),an=a.createAnalyser();an.fftSize=256;a.createMediaStreamSource(stream).connect(an);const b=new Uint8Array(128);(function l(){if(!el.isConnected){a.close();return}an.getByteFrequencyData(b);el.classList.toggle('sp',b.reduce((x,y)=>x+y,0)/128>16);requestAnimationFrame(l)})()}catch{}}
-function dropPeer(id){const p=V?.pcs[id];if(p){p.pc.close();delete V.pcs[id]}document.querySelectorAll(`.tile[data-p="${id}"]`).forEach(e=>e.remove());callSummary()}
+function dropPeer(id){const p=V?.pcs[id];if(p){callSound('leave');p.pc.close();delete V.pcs[id]}document.querySelectorAll(`.tile[data-p="${id}"]`).forEach(e=>e.remove());callSummary()}
 function addTr(stream,t){Object.values(V.pcs).forEach(p=>p.pc.addTrack(t,stream))}
 function rmTr(t){Object.values(V.pcs).forEach(p=>p.pc.getSenders().filter(s=>s.track===t).forEach(s=>p.pc.removeTrack(s)))}
 async function vcam(){if(!V)return;if(V.cam){V.cam.getTracks().forEach(t=>{rmTr(t);V.loc.removeTrack(t);t.stop()});V.cam=null}else try{V.cam=await navigator.mediaDevices.getUserMedia({video:pref.cam?{deviceId:{exact:pref.cam}}:true});V.cam.getTracks().forEach(t=>{V.loc.addTrack(t);addTr(V.loc,t)})}catch(e){toast('Câmera: '+callError(e))}ctl()}
 async function vscr(){if(!V)return;if(V.scr){V.scr.getTracks().forEach(t=>{rmTr(t);t.stop()});document.querySelector('.tile[data-s="scr"]')?.remove();V.scr=null}else try{if(!navigator.mediaDevices?.getDisplayMedia)throw new DOMException('Navegador não permite compartilhar tela','NotSupportedError');const s=await navigator.mediaDevices.getDisplayMedia({video:{height:{ideal:pref.q||720},frameRate:{ideal:30}},audio:false});if(!V){s.getTracks().forEach(t=>t.stop());return}V.scr=s;s.getTracks().forEach(t=>addTr(s,t));tile('scr',s,'Tela de '+S.me.display,true);s.getVideoTracks()[0].onended=()=>{if(V?.scr===s)vscr()}}catch(e){toast('Compartilhar tela: '+callError(e))}ctl()}
-async function vleave(){if(!V)return;wsend({t:'vleave'});Object.values(V.pcs).forEach(p=>p.pc.close());[V.loc,V.cam,V.scr].forEach(s=>s&&s.getTracks().forEach(t=>t.stop()));V=null;$('#tiles').innerHTML='';callStatus('');draw()}
+async function vleave(){if(!V)return;callSound('leave');wsend({t:'vleave'});Object.values(V.pcs).forEach(p=>p.pc.close());[V.loc,V.cam,V.scr].forEach(s=>s&&s.getTracks().forEach(t=>t.stop()));V=null;$('#tiles').innerHTML='';callStatus('');draw()}
 // Clique direto em um vídeo remoto ativa reprodução quando autoplay for bloqueado.
 document.addEventListener('click',e=>{const d=e.target.closest?.('.tile[data-p]');if(d){const a=d.querySelector('audio');if(a){a.muted=false;a.play().catch(()=>{})}}});
 // ---- configurações
@@ -276,7 +340,7 @@ function drawSet(){const m=S.me;$('#set').innerHTML=`<nav><h6>Configurações do
  else if(sec=='priv')b.innerHTML=`<h2>Privacidade</h2><div class="sw"><span>Ocultar meu status online<br><small style="color:var(--mu)">Os outros me veem como offline</small></span><input type="checkbox" id="ho" ${m.hide_online?'checked':''}></div>`;
  else if(sec=='apar')themeUI(b);
  else if(sec=='sis')sysUI(b);
- else if(sec=='voz'){b.innerHTML='<h2>Voz e vídeo</h2><p style="color:var(--mu)">Permita o acesso ao microfone e à câmera para listar os dispositivos.</p><button class="btn g" id="dv">Carregar dispositivos</button><div id="dvl"></div>'}
+ else if(sec=='voz'){b.innerHTML='<h2>Voz e vídeo</h2><p style="color:var(--mu)">Personalize as chamadas e selecione seus dispositivos.</p><div class="sw"><span><b>Sons da chamada</b><br><small style="color:var(--mu)">Avisar ao entrar, sair ou quando alguém se conectar</small></span><input type="checkbox" id="sounds" '+(pref.sounds!==false?'checked':'')+'></div><button class="btn g" id="previewSound">Ouvir som de entrada</button><p style="color:var(--mu)">Permita o acesso ao microfone e à câmera para listar os dispositivos.</p><button class="btn g" id="dv">Carregar dispositivos</button><div id="dvl"></div><div class="diagnostic-panel"><details><summary>Diagnóstico avançado de conexão</summary><p>Use somente se houver dificuldade para conectar. O teste não mostra seus dados de acesso.</p><button class="btn g" id="vt">Testar conexão TURN</button><p id="debug-summary"></p></details></div>'}
  else if(sec=='adm')adminUI(b)}
 async function adminUI(b){const [st,us,sv,rp]=await Promise.all(['stats','users','servers','reports'].map(k=>api('GET','/admin/'+k)));
  b.innerHTML=`<h2>Painel da plataforma</h2><p>${st.users} usuários · ${st.online} online · ${st.servers} servidores · ${st.channels} canais · ${st.messages} mensagens · ${st.reports} denúncias</p><h3>Usuários</h3><table>${us.map(u=>`<tr><td>${esc(u.username)}<br><small>${esc(u.email)}</small></td><td>${u.admin?'admin':u.suspended?'suspenso':'ativo'}</td><td>${u.admin?'':`<button class="btn g" data-susp="${u.id}" data-on="${u.suspended?0:1}">${u.suspended?'Reativar':'Suspender'}</button>`}</td></tr>`).join('')}</table><h3>Servidores</h3><table>${sv.map(s=>`<tr><td>${esc(s.name)}<br><small>dono: ${esc(s.owner)} · ${s.members} membros</small></td><td><button class="btn d" data-dsv="${s.id}">Excluir</button></td></tr>`).join('')||'<tr><td>Nenhum</td></tr>'}</table><h3>Denúncias</h3><table>${rp.map(r=>`<tr><td>${esc(r.username)}: ${esc(r.target)}<br><small>${esc(r.reason)}</small></td></tr>`).join('')||'<tr><td>Nenhuma</td></tr>'}</table>`}
@@ -284,7 +348,7 @@ async function adminUI(b){const [st,us,sv,rp]=await Promise.all(['stats','users'
 document.addEventListener('click',async e=>{const t=e.target,c=s=>t.closest(s);let x;try{
  if(x=c('[data-sv]')){S.sid=+x.dataset.sv;S.cid=0;await loadSv()}
  else if(x=c('[data-ch]'))openChan(+x.dataset.ch);
- else if(c('#vj'))vjoin();else if(c('#vt'))testTurnRelay();else if(c('#va'))unlockRemoteAudio();else if(c('#vm')){V.muted=!V.muted;V.loc.getAudioTracks().forEach(t=>t.enabled=!V.muted);ctl()}else if(c('#vc'))vcam();else if(c('#vs'))vscr();else if(c('#vl'))vleave();
+ else if(c('#vj'))vjoin();else if(c('#previewSound'))callSound('join',true);else if(c('#vt')){await testTurnRelay();if($('#debug-summary'))$('#debug-summary').textContent='Resultado exibido na notificação. Não compartilhe credenciais.';} else if(c('#va'))unlockRemoteAudio();else if(c('#vm')){V.muted=!V.muted;V.loc.getAudioTracks().forEach(t=>t.enabled=!V.muted);ctl()}else if(c('#vc'))vcam();else if(c('#vs'))vscr();else if(c('#vl'))vleave();
  else if(x=c('[data-del]'))await api('DELETE','/messages/'+x.dataset.del);
  else if(x=c('[data-rp]')){S.reply=S.msgs.find(m=>m.id==x.dataset.rp);drawRp();$('#txt').focus()}
  else if(c('#rpx')){S.reply=null;drawRp()}

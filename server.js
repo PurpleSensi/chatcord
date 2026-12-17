@@ -133,27 +133,32 @@ function saveMessage(uid,m){rate(uid,'msg',8,1e4);const c=chan(m.cid);if(!roleOf
  const out=one(MSG+' where m.id=?',id);push(c.sid,{t:'msg',m:out});return out;
 }
 route('POST','/api/channels/:id/messages',({u,p,b})=>saveMessage(need(u).id,{...b,cid:+p.id}));
-// TURN credentials are issued for authenticated users only, on demand, and never cached.
+// Authenticated WebRTC configuration. Never send long-lived TURN secrets to clients.
 const defaultIce=[{urls:'stun:stun.cloudflare.com:3478'},{urls:'stun:stun.l.google.com:19302'}];
+const isTurnEntry=x=>{const a=Array.isArray(x?.urls)?x.urls:[x?.urls];return a.some(y=>typeof y==='string'&&/^turns?:/i.test(y))&&typeof x?.username==='string'&&typeof x?.credential==='string'};
+function fallbackIce(){let custom=null;try{const raw=JSON.parse(process.env.ICE_SERVERS||'null');if(Array.isArray(raw)&&raw.length&&raw.length<=8&&raw.every(x=>x&&typeof x==='object'&&(typeof x.urls==='string'||Array.isArray(x.urls))))custom=raw}catch{console.warn('[TURN] ICE_SERVERS format invalid')}
+ return custom?{ice:custom,turn:custom.some(isTurnEntry),source:'ICE_SERVERS'}:{ice:defaultIce,turn:false,source:'STUN'};
+}
 route('GET','/api/config',async({u})=>{
  need(u);rate(u.id,'ice',15,6e4);
- const keyId=process.env.TURN_KEY_ID,keySecret=process.env.TURN_KEY_API_TOKEN;
+ const keyId=(process.env.TURN_KEY_ID||'').trim(), keySecret=(process.env.TURN_KEY_API_TOKEN||'').trim();
+ const backup=fallbackIce();
+ if(Boolean(keyId)!==Boolean(keySecret))return {...backup,errorCode:'TURN_INCOMPLETE',warning:'TURN incompleto: configure UID e Secret da mesma chave TURN no Render.'};
  if(keyId&&keySecret){
+  // Cloudflare TURN keys are independent from Serverless SFU App IDs.
+  if(!/^[a-f0-9]{32}$/i.test(keyId))return {...backup,errorCode:'TURN_INVALID_ID',warning:'TURN_KEY_ID deve conter o UID de 32 caracteres hexadecimais da chave TURN; não use o App ID do SFU.'};
   try{
    const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),8000);
    let response;
    try{response=await fetch('https://rtc.live.cloudflare.com/v1/turn/keys/'+encodeURIComponent(keyId)+'/credentials/generate-ice-servers',{
-    method:'POST',headers:{'Authorization':'Bearer '+keySecret,'Content-Type':'application/json'},
-    body:JSON.stringify({ttl:3600}),signal:controller.signal});}finally{clearTimeout(timer)}
-   if(!response.ok)throw Error('TURN provider HTTP '+response.status);
+    method:'POST',headers:{Authorization:'Bearer '+keySecret,'Content-Type':'application/json'},body:JSON.stringify({ttl:3600}),signal:controller.signal});}finally{clearTimeout(timer)}
+   if(!response.ok){console.warn('[TURN] Cloudflare credential request returned HTTP',response.status);return {...backup,errorCode:'TURN_HTTP_'+response.status,warning:response.status===404?'Cloudflare TURN HTTP 404: a chave TURN (UID) informada não foi encontrada. Confira a chave em Realtime > TURN Server.':response.status===401||response.status===403?'Cloudflare TURN: acesso negado. Confira o Secret correspondente à chave TURN.':'Cloudflare TURN respondeu HTTP '+response.status+'. Confira a chave e tente novamente.'}}
    const data=await response.json();
-   if(!Array.isArray(data.iceServers)||!data.iceServers.some(x=>x.username&&x.credential))throw Error('TURN credentials invalid');
-   return{ice:data.iceServers,turn:true,ttl:3600};
-  }catch(e){console.warn('[TURN] Temporary credential generation failed:',e.message);return{ice:defaultIce,turn:false,warning:'Servidor TURN indisponível no momento.'}}
+   if(!Array.isArray(data.iceServers)||!data.iceServers.some(isTurnEntry)){console.warn('[TURN] Invalid provider ICE configuration');return {...backup,errorCode:'TURN_INVALID_RESPONSE',warning:'A Cloudflare não retornou servidores TURN completos.'}}
+   return{ice:data.iceServers,turn:true,source:'Cloudflare',ttl:3600};
+  }catch(e){console.warn('[TURN] Connection error:',e?.name||'unknown');return {...backup,errorCode:'TURN_NETWORK',warning:'Não foi possível consultar o provedor TURN. Confira a rede e o Render.'}}
  }
- let ice=defaultIce;
- try{const custom=JSON.parse(process.env.ICE_SERVERS||'null');if(Array.isArray(custom)&&custom.length)ice=custom.slice(0,8)}catch(e){console.warn('[TURN] ICE_SERVERS invalid JSON')}
- return{ice,turn:ice.some(x=>String(x.urls).includes('turn:')||String(x.urls).includes('turns:'))};
+ return {...backup,errorCode:backup.turn?null:'TURN_NOT_CONFIGURED',warning:backup.turn?'':'Sem servidor TURN. Configure TURN_KEY_ID e TURN_KEY_API_TOKEN no Render.'};
 });
 route('GET','/api/servers/:id/voice',({u,p})=>{need(u);if(!roleOf(u.id,+p.id))ERR('Sem acesso',403);return occOf(+p.id)});
 // ---- http

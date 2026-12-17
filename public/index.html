@@ -189,12 +189,25 @@ const card=(u,extra='')=>`<div class="pc"><div class="bn" style="${u.banner?`bac
 // ---- chamadas WebRTC
 // Diagnostics do not expose IP addresses, credentials, offers or ICE candidates.
 function callStatus(t){const e=document.getElementById('call-status');if(e)e.textContent=t}
-function callSummary(){if(!V)return;const pp=Object.values(V.pcs);const states=pp.map(p=>p.pc.connectionState);const peers=pp.length;const connected=states.filter(s=>s==='connected').length;const ice=pp.map(p=>p.pc.iceConnectionState).join(',')||'-';callStatus(`${peers} remoto(s) | ${connected} conectado(s) | ICE: ${ice} | ${V.loc.getAudioTracks().length?'Microfone capturado':'Sem microfone'} | ${ICE_INFO.turn?'TURN disponível':'TURN ausente'}${ICE_INFO.warning?' | '+ICE_INFO.warning:''}`)}
+function callSummary(){if(!V)return;const pp=Object.values(V.pcs);const states=pp.map(p=>p.pc.connectionState);const peers=pp.length;const connected=states.filter(s=>s==='connected').length;const ice=pp.map(p=>p.pc.iceConnectionState).join(',')||'-';callStatus(`${peers} remoto(s) | ${connected} conectado(s) | ICE: ${ice} | ${V.loc.getAudioTracks().length?'Microfone capturado':'Sem microfone'} | ${ICE_INFO.turn?'TURN: '+(ICE_INFO.source||'disponível'):'TURN indisponível'}${ICE_INFO.errorCode?' ['+ICE_INFO.errorCode+']':''}${ICE_INFO.warning?' | '+ICE_INFO.warning:''}`)}
 async function unlockRemoteAudio(){let count=0;for(const e of document.querySelectorAll('.tile[data-p] audio, .tile[data-p] video')){e.muted=false;try{await e.play();count++}catch{e.controls=true}}toast(count?'Áudio remoto ativado.':'Sem áudio remoto disponível; verifique a conexão WebRTC.');callSummary()}
 // Chamadas WebRTC: media capture + perfect negotiation + buffered ICE candidates.
 let ICE={iceServers:[{urls:'stun:stun.cloudflare.com:3478'},{urls:'stun:stun.l.google.com:19302'}]};
-let ICE_INFO={turn:false,warning:'',loaded:false};
-async function loadIce(){try{const c=await api('GET','/config');if(Array.isArray(c.ice)&&c.ice.length)ICE={iceServers:c.ice};ICE_INFO={turn:!!c.turn,warning:c.warning||'',loaded:true};return true}catch(e){console.warn('Configuração WebRTC:',e.message);ICE_INFO={turn:false,warning:'Não foi possível carregar configuração ICE',loaded:false};return false}}
+let ICE_INFO={turn:false,warning:'',loaded:false,source:'',errorCode:null};
+async function loadIce(){try{const c=await api('GET','/config');if(Array.isArray(c.ice)&&c.ice.length)ICE={iceServers:c.ice};ICE_INFO={turn:!!c.turn,warning:c.warning||'',loaded:true,source:c.source||'',errorCode:c.errorCode||null};if(c.warning)toast(c.warning);return true}catch(e){console.warn('Configuração WebRTC:',e.message);ICE_INFO={turn:false,warning:'Não foi possível carregar configuração ICE',loaded:false};return false}}
+// Deliberate user-click test: determines whether the browser can allocate a TURN relay.
+// Never exposes candidate addresses, usernames or credentials in the UI.
+async function testTurnRelay(){
+ try{await loadIce();if(!ICE_INFO.turn){toast('TURN não disponível: '+(ICE_INFO.warning||'Verifique UID e Secret no Render.'));return}
+  const pc=new RTCPeerConnection({...ICE,iceTransportPolicy:'relay'});let relay=false;
+  pc.createDataChannel('turn-check');
+  pc.onicecandidate=e=>{if(e.candidate?.type==='relay')relay=true};
+  await pc.setLocalDescription(await pc.createOffer());
+  const end=Date.now()+10000;
+  while(Date.now()<end&&!relay&&pc.iceGatheringState!=='complete')await new Promise(r=>setTimeout(r,250));
+  pc.close();toast(relay?'TURN confirmado: o navegador conseguiu um candidato relay.':'Falha no teste TURN: nenhum candidato relay foi obtido. Verifique a rede e as credenciais.');
+ }catch(e){toast('Teste TURN: '+callError(e))}
+}
 const mic=()=>pref.mic?{deviceId:{exact:pref.mic}}:true;
 const callError=e=>{const n=e?.name||'Erro';if(n==='NotAllowedError')return 'Permissão negada. Autorize o microfone ou a captura nas configurações do navegador.';if(n==='NotFoundError')return 'Nenhum dispositivo compatível encontrado.';if(n==='NotReadableError')return 'O dispositivo está sendo usado por outro aplicativo.';if(n==='OverconstrainedError')return 'O dispositivo selecionado não está disponível. Escolha o dispositivo padrão.';if(n==='NotSupportedError')return 'Seu navegador não permite esse recurso.';return n+': '+(e?.message||'Falha na chamada')};
 async function waitSocket(timeout=10000){if(ws?.readyState===WebSocket.OPEN)return;await new Promise((resolve,reject)=>{let t=setTimeout(()=>{cleanup();reject(new Error('Conexão em tempo real indisponível'))},timeout);let w=ws;function cleanup(){clearTimeout(t);w?.removeEventListener('open',open);w?.removeEventListener('close',close)}function open(){cleanup();resolve()}function close(){cleanup();reject(new Error('Conexão com servidor encerrada'))}w?.addEventListener('open',open,{once:true});w?.addEventListener('close',close,{once:true})})}
@@ -205,7 +218,7 @@ async function vjoin(){const c=chn();if(!c||c.type!=='voice')return;await vleave
  try{const a=await navigator.mediaDevices.getUserMedia({audio:mic()});if(V!==call){a.getTracks().forEach(t=>t.stop());return}a.getTracks().forEach(t=>call.loc.addTrack(t))}catch(e){toast('Você entrou sem microfone: '+callError(e))}
  if(V!==call)return;draw();tile('me',call.loc,S.me.display+' (você)',true);ctl();if(!wsend({t:'vjoin',cid:c.id}))toast('Erro ao entrar na chamada: WebSocket desconectado');callSummary()}
 function ctl(){if(!V)return;const b=(id,t,on,i,c='')=>`<button class="btn ${on?'on':''} ${c}" id="${id}">${ic(i,18)}<span>${t}</span></button>`;
- $('#ctl').innerHTML=b('vm',V.muted?'Mutado':'Microfone',V.muted,V.muted?'micoff':'mic')+b('vc',V.cam?'Câmera ligada':'Câmera',!!V.cam,'cam')+(CAP.screen?b('vs',V.scr?'Parar tela':'Compartilhar tela',!!V.scr,'mon'):'')+b('va','Ativar áudio',false,'vol')+b('vl','Sair',0,'phone','lv')}
+ $('#ctl').innerHTML=b('vm',V.muted?'Mutado':'Microfone',V.muted,V.muted?'micoff':'mic')+b('vc',V.cam?'Câmera ligada':'Câmera',!!V.cam,'cam')+(CAP.screen?b('vs',V.scr?'Parar tela':'Compartilhar tela',!!V.scr,'mon'):'')+b('va','Ativar áudio',false,'vol')+b('vt','Testar TURN',false,'wifi')+b('vl','Sair',0,'phone','lv')}
 function sig(to,data){if(!wsend({t:'sig',to,data}))console.warn('Sinalização não enviada: WebSocket fechado')}
 function mkpc(id,name,uid){if(!V||!id)return null;if(V.pcs[id])return V.pcs[id];const pc=new RTCPeerConnection(ICE),p=V.pcs[id]={pc,name,uid,polite:myId<id,mk:false,ig:false,answerPending:false,pending:[],remote:new MediaStream()};
  pc.onconnectionstatechange=()=>{const state=pc.connectionState;callSummary();document.querySelectorAll(`.tile[data-p="${id}"] em`).forEach(e=>e.textContent=state==='connected'?'':state==='failed'?'Sem conexão (verifique TURN)':state==='closed'?'':state==='new'||state==='connecting'?'Conectando...':'Reconectando...');if(state==='failed'){toast('Não foi possível estabelecer ligação. Pode ser necessário configurar servidor TURN.');try{pc.restartIce()}catch{}}};
@@ -271,7 +284,7 @@ async function adminUI(b){const [st,us,sv,rp]=await Promise.all(['stats','users'
 document.addEventListener('click',async e=>{const t=e.target,c=s=>t.closest(s);let x;try{
  if(x=c('[data-sv]')){S.sid=+x.dataset.sv;S.cid=0;await loadSv()}
  else if(x=c('[data-ch]'))openChan(+x.dataset.ch);
- else if(c('#vj'))vjoin();else if(c('#va'))unlockRemoteAudio();else if(c('#vm')){V.muted=!V.muted;V.loc.getAudioTracks().forEach(t=>t.enabled=!V.muted);ctl()}else if(c('#vc'))vcam();else if(c('#vs'))vscr();else if(c('#vl'))vleave();
+ else if(c('#vj'))vjoin();else if(c('#vt'))testTurnRelay();else if(c('#va'))unlockRemoteAudio();else if(c('#vm')){V.muted=!V.muted;V.loc.getAudioTracks().forEach(t=>t.enabled=!V.muted);ctl()}else if(c('#vc'))vcam();else if(c('#vs'))vscr();else if(c('#vl'))vleave();
  else if(x=c('[data-del]'))await api('DELETE','/messages/'+x.dataset.del);
  else if(x=c('[data-rp]')){S.reply=S.msgs.find(m=>m.id==x.dataset.rp);drawRp();$('#txt').focus()}
  else if(c('#rpx')){S.reply=null;drawRp()}

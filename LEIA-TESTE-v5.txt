@@ -1,9 +1,0 @@
-CHATCORD V5 - diagnostico e reproducao de voz
-
-Alteracoes: audio remoto dedicado em elemento <audio>; botao Ativar audio; status da conexao ICE; compartilhamento de tela sem requisitar audio do sistema (compatibilidade); ICE candidato ignorado em oferta descartada.
-
-ATENCAO: nao ha TURN incluido. Para falar entre redes/NATs restritivos, configure ICE_SERVERS via provedor TURN confiavel com credenciais de curta duracao. Nao coloque senhas TURN fixas no codigo fonte ou no GitHub.
-
-Validacao: checagem estatica de sintaxe. Testes de WebRTC com duas contas e dispositivos reais ainda necessarios.
-
-Recomenda-se publicar em branch/servico de teste. Ao migrar para producao, faça backup. Nenhuma alteracao de esquema ou exclusao de dados foi efetuada.

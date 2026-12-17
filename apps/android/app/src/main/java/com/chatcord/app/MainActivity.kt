@@ -34,6 +34,39 @@ class MainActivity : Activity() {
     private val notificationCode = 304
     private var requestedChannel = -1
 
+    // Use a raw string: evaluateJavascript runs in the same JS context as the
+    // page, so it can access global lexical variables (V, CAP, ctl).
+    private val LEGACY_NATIVE_BRIDGE = """
+        (function(){
+          if (window.__chatcordNativeLegacy || typeof nativeBridge === 'function') return;
+          if (!window.ChatcordNative || typeof window.ChatcordNative.postMessage !== 'function') return;
+          window.__chatcordNativeLegacy = true;
+          window.__chatcordNativeSharing = false;
+          try { if (typeof CAP !== 'undefined') CAP.screen = true; if (typeof V !== 'undefined' && V) ctl(); } catch(e) {}
+          document.addEventListener('click', function(e){
+            var btn = e.target.closest && e.target.closest('#vs, #vl');
+            if (!btn) return;
+            if (btn.id === 'vl') {
+              window.ChatcordNative.postMessage(JSON.stringify({type:'share-stop'}));
+              return;
+            }
+            e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+            var channel = -1;
+            try { if (typeof V !== 'undefined' && V) channel = Number(V.cid) || -1; } catch(err) {}
+            if (channel <= 0) { if(typeof toast==='function')toast('Entre primeiro em uma sala de voz.');return; }
+            window.ChatcordNative.postMessage(JSON.stringify({type:window.__chatcordNativeSharing?'share-stop':'share-start',channel:channel}));
+          }, true);
+          window.addEventListener('chatcord-native-screen', function(e){
+            var state=e.detail||{};
+            window.__chatcordNativeSharing=!!state.sharing;
+            if (state.message && typeof toast==='function')toast(String(state.message));
+            try { if(typeof V!=='undefined' && V)ctl(); }catch(err){}
+            var btn=document.getElementById('vs');
+            if(btn){var span=btn.querySelector('span');if(span)span.textContent=window.__chatcordNativeSharing?'Parar tela':'Compartilhar tela';btn.classList.toggle('on',window.__chatcordNativeSharing);}
+          });
+        })();
+    """.trimIndent()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = android.graphics.Color.rgb(17, 20, 30)
@@ -72,6 +105,16 @@ class MainActivity : Activity() {
             }
         }
         web.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView, url: String?) {
+                super.onPageFinished(view, url)
+                // Legacy web (v11) has no native screen button; this shim lets
+                // the v12 Android build work while the web deployment is updated.
+                // It runs only on our trusted, HTTPS Chatcord origin.
+                if (android.net.Uri.parse(url ?: "").host == trustedHost &&
+                    android.net.Uri.parse(url ?: "").scheme == "https") {
+                    view.evaluateJavascript(LEGACY_NATIVE_BRIDGE, null)
+                }
+            }
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url
                 if (url.scheme == "https" && url.host == trustedHost) return false
@@ -120,8 +163,11 @@ class MainActivity : Activity() {
         }
         ScreenShareService.onState = { sharing, message ->
             val payload = JSONObject().put("sharing", sharing).put("message", message)
-            runOnUiThread { web.evaluateJavascript(
-                "window.dispatchEvent(new CustomEvent('chatcord-native-screen', {detail:$payload}));", null) }
+            runOnUiThread {
+                if (!sharing) android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show()
+                web.evaluateJavascript(
+                    "window.dispatchEvent(new CustomEvent('chatcord-native-screen', {detail:$payload}));", null)
+            }
         }
         web.loadUrl(chatUrl)
         val notificationManager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager

@@ -169,6 +169,7 @@ class ScreenShareService : Service() {
                     if (!running) return
                     try { handleSignal(JSONObject(text)) } catch (e: Exception) {
                         android.util.Log.w("ChatcordShare", "Sinalização de vídeo", e)
+                        report(false, "Sinalização WebRTC: ${e.message}")
                     }
                 }
                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
@@ -202,9 +203,14 @@ class ScreenShareService : Service() {
                     val peer = list.optJSONObject(i)?.optString("id").orEmpty()
                     if (peer.isNotBlank() && peer != currentSocketId) makePeer(peer)
                 }
-                report(true, "Transmitindo tela · ${list.length()} participante(s) encontrado(s)")
+                report(true, if (list.length() == 0) "Captura ativa. Aguardando alguém entrar na sala." else
+                    "Conectando vídeo a ${list.length()} participante(s)...")
             }
             "vleave" -> peers.remove(m.optString("id"))?.pc?.close()
+            "err" -> {
+                val reason = m.optString("m", "Servidor recusou a entrada na sala")
+                mainHandler.post { stopCapture("Servidor: $reason") }
+            }
             "sig" -> {
                 val id = m.optString("from")
                 if (id.isNotBlank()) receivePeerSignal(id, m.optJSONObject("data") ?: return)
@@ -236,8 +242,13 @@ class ScreenShareService : Service() {
             override fun onRenegotiationNeeded() {}
             override fun onAddTrack(receiver: RtpReceiver?, streams: Array<out MediaStream>?) {}
             override fun onConnectionChange(state: PeerConnection.PeerConnectionState?) {
-                if (state == PeerConnection.PeerConnectionState.CONNECTED)
-                    report(true, "Tela transmitida · conexão estabelecida")
+                when (state) {
+                    PeerConnection.PeerConnectionState.CONNECTED ->
+                        report(true, "Tela transmitida · conexão estabelecida")
+                    PeerConnection.PeerConnectionState.FAILED ->
+                        report(false, "Conexão WebRTC falhou. Verifique TURN e a rede dos participantes.")
+                    else -> Unit
+                }
             }
         }) ?: return null
         native.pc = pc
@@ -317,7 +328,7 @@ class ScreenShareService : Service() {
             val candidate = IceCandidate(ice.optString("sdpMid"), ice.optInt("sdpMLineIndex"), ice.optString("candidate"))
             if (peer.ignoreOffer) return
             if (peer.remoteReady) peer.pc?.addIceCandidate(candidate)
-            else synchronized(peer.pendingIce) { peer.pendingIce.add(candidate) }
+            else synchronized(peer.pendingIce) { if (peer.pendingIce.size < 100) peer.pendingIce.add(candidate) }
         }
     }
 

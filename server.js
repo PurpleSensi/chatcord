@@ -15,15 +15,17 @@ create table if not exists bans(sid int,uid int,primary key(sid,uid));
 create table if not exists channels(id integer primary key,sid int,name text,type text,cat text default 'Geral');
 create table if not exists messages(id integer primary key,cid int,uid int,text text,att text default '',created int);
 create table if not exists invites(code text primary key,sid int);
-create table if not exists reports(id integer primary key,uid int,target text,reason text,created int);`);
+create table if not exists reports(id integer primary key,uid int,target text,reason text,created int);
+create table if not exists upload_meta(id text primary key,filename text,mime text,bytes int,created bigint);
+create table if not exists upload_parts(id text,seq int,data text,primary key(id,seq));`);
 for(const x of ["alter table users add column theme text default '{}'","alter table messages add column reply int default 0","alter table messages add column edited int default 0","alter table messages add column fname text default ''"])try{db.exec(x)}catch{}
 const RL=new Map(),IP=r=>process.env.TRUST_PROXY?String(r.headers['x-forwarded-for']||'').split(',')[0].trim():r.socket.remoteAddress;
 function rate(k,b,max,ms){const id=b+k,a=(RL.get(id)||[]).filter(t=>t>Date.now()-ms);if(a.length>=max)throw {c:429,m:'Muitas requisições. Aguarde um instante.'};a.push(Date.now());RL.set(id,a)}
 const ok=(k,b,m,ms)=>{try{rate(k,b,m,ms);return true}catch{return false}};
 setInterval(()=>{for(const [k,a] of RL)if(!a.some(t=>t>Date.now()-36e5))RL.delete(k)},6e5).unref();
 const HX=/^#[0-9a-f]{6}$/i,cl=(v,a,b,d)=>Math.min(b,Math.max(a,Number.isFinite(+v)?+v:d));
-function cleanTheme(t){t=t&&typeof t==='object'?t:{};const o={};for(const k of ['ac','ac2','btn','hi','menu','sel'])if(HX.test(t[k]))o[k]=t[k];
- o.fx=cl(t.fx,0,100,40);o.rgb=t.rgb?1:0;o.speed=cl(t.speed,1,30,6);o.glow=cl(t.glow,0,100,50);
+function cleanTheme(t){t=t&&typeof t==='object'?t:{};const o={};for(const k of ['ac','ac2','btn','hi','menu','sel'])if(HX.test(t[k])||(k==='menu'||k==='sel')&&t[k]==='')o[k]=t[k];
+ o.mode=['light','dark'].includes(t.mode)?t.mode:'dark';o.fx=cl(t.fx,0,100,0);o.rgb=t.rgb?1:0;o.speed=cl(t.speed,1,30,6);o.glow=cl(t.glow,0,100,50);
  o.cols=(Array.isArray(t.cols)?t.cols:[]).filter(c=>HX.test(c)).slice(0,6);o.rgbOn=(Array.isArray(t.rgbOn)?t.rgbOn:[]).filter(k=>['btn','rail','tiles','logo'].includes(k));
  o.combos=(Array.isArray(t.combos)?t.combos:[]).slice(0,8).map(c=>{const r={n:String(c&&c.n||'Combinação').slice(0,20)};for(const k of ['ac','ac2','btn','hi','menu','sel'])if(HX.test(c&&c[k]))r[k]=c[k];return r});return o}
 const q=(s,...a)=>db.prepare(s).all(...a),one=(s,...a)=>db.prepare(s).get(...a),run=(s,...a)=>db.prepare(s).run(...a),now=()=>Date.now();
@@ -46,7 +48,7 @@ const srv=id=>({...one('select * from servers where id=?',id),channels:q('select
 const chan=id=>one('select * from channels where id=?',id)||ERR('Canal não encontrado',404);
 const R=[],route=(m,p,f)=>R.push([m,new RegExp('^'+p.replace(/:(\w+)/g,'(?<$1>[^/]+)')+'$'),f]);
 const J=(res,c,o)=>{res.writeHead(c,{'content-type':'application/json'});res.end(JSON.stringify(o))};
-const body=r=>new Promise(res=>{const c=[];let n=0;r.on('data',d=>{n+=d.length;if(n>9e6)r.destroy();else c.push(d)});r.on('end',()=>res(Buffer.concat(c)))});
+const body=r=>new Promise((res,rej)=>{const c=[];let n=0;const limit=r.url?.startsWith('/api/upload')?10*1024*1024:1024*1024;r.on('data',d=>{n+=d.length;if(n>limit){rej({c:413,m:'Arquivo muito grande: limite de 10 MB'});r.destroy()}else c.push(d)});r.on('end',()=>res(Buffer.concat(c)));r.on('error',rej)});
 const tries=new Map(),mail=(to,s,l)=>console.log(`[E-MAIL para ${to}] ${s}: ${l}`);
 // ---- auth
 route('POST','/api/register',({b,res})=>{const {email='',username='',password=''}=b;
@@ -80,11 +82,19 @@ route('POST','/api/me/delete',({u,b,res})=>{need(u);if(!check(String(b.password|
  for(const t of ['members','bans','sessions','tokens'])run(`delete from ${t} where uid=?`,u.id);run('delete from users where id=?',u.id);res.setHeader('set-cookie','s=; Max-Age=0; Path=/');return{ok:true}});
 route('GET','/api/users/:id',({u,p})=>{need(u);return pub(one('select * from users where id=?',+p.id))||ERR('Não encontrado',404)});
 const MAG=[['png',[0x89,0x50,0x4e,0x47]],['jpg',[0xff,0xd8,0xff]],['gif',[0x47,0x49,0x46,0x38]]],FILES=['pdf','txt','zip','docx','xlsx','pptx','mp3','wav','mp4','webm','csv'];
-route('POST','/api/upload',({u,req,raw})=>{need(u);if(process.env.NODE_ENV==='production'&&!process.env.PERSISTENT_UPLOADS)ERR('Anexos desativados até configurar armazenamento permanente',503);rate(u.id,'up',20,6e4);if(!raw.length||raw.length>15e6)ERR('Arquivo vazio ou maior que 15 MB');
+route('POST','/api/upload',({u,req,raw})=>{need(u);rate(u.id,'up',20,6e4);if(!raw.length||raw.length>10*1024*1024)ERR('Arquivo vazio ou maior que 10 MB');
  let name='arquivo';try{name=decodeURIComponent(String(req.headers['x-filename']||'arquivo'))}catch{}name=name.replace(/[^\w.\- ]/g,'_').slice(0,80);let ext=(name.split('.').pop()||'').toLowerCase();
  const mg=MAG.find(([,m])=>m.every((b,i)=>raw[i]===b))?.[0]||(raw.subarray(0,4).toString()==='RIFF'&&raw.subarray(8,12).toString()==='WEBP'?'webp':null),isImg=!!mg;
  if(isImg){if(raw.length>8e6)ERR('Imagem maior que 8 MB');ext=mg}else if(!FILES.includes(ext))ERR('Tipo de arquivo não permitido');
- const n=crypto.randomBytes(12).toString('hex')+'.'+ext;fs.writeFileSync(path.join(UP,n),raw);return{url:'/uploads/'+n,name,img:isImg}});
+ const n=crypto.randomBytes(12).toString('hex')+'.'+ext;
+ // Render free has ephemeral disk. On Neon, store chunks in Postgres so attachments survive redeploys.
+ if(process.env.DATABASE_URL){
+  const mime={png:'image/png',jpg:'image/jpeg',gif:'image/gif',webp:'image/webp',pdf:'application/pdf',mp4:'video/mp4',mp3:'audio/mpeg',wav:'audio/wav',webm:'video/webm'}[ext]||'application/octet-stream';
+  run('insert into upload_meta(id,filename,mime,bytes,created) values(?,?,?,?,?)',n,name,mime,raw.length,now());
+  try{for(let off=0,seq=0;off<raw.length;off+=256*1024,seq++)run('insert into upload_parts(id,seq,data) values(?,?,?)',n,seq,raw.subarray(off,off+256*1024).toString('base64'))}
+  catch(e){run('delete from upload_parts where id=?',n);run('delete from upload_meta where id=?',n);throw e}
+ }else fs.writeFileSync(path.join(UP,n),raw);
+ return{url:'/uploads/'+n,name,img:isImg}});
 // ---- servidores
 const delSrv=id=>{for(const t of ['members','bans','channels','invites'])run(`delete from ${t} where sid=?`,id);run('delete from messages where cid not in (select id from channels)');run('delete from servers where id=?',id)};
 route('GET','/api/servers',({u})=>q('select sid from members where uid=?',need(u).id).map(r=>({...srv(r.sid),role:roleOf(u.id,r.sid)})));
@@ -99,7 +109,7 @@ route('POST','/api/servers/:id/transfer',({u,p,b})=>{need(u);can(u.id,+p.id,'del
 route('POST','/api/servers/:id/channels',({u,p,b})=>{need(u);can(u.id,+p.id,'channels');const n=String(b.name||'').trim().toLowerCase().replace(/\s+/g,'-').slice(0,30);if(!n)ERR('Dê um nome ao canal');
  run('insert into channels(sid,name,type,cat) values(?,?,?,?)',+p.id,n,b.type==='voice'?'voice':'text',String(b.cat||'Geral').slice(0,30));push(+p.id,{t:'refresh'});return{ok:true}});
 route('DELETE','/api/channels/:id',({u,p})=>{need(u);const c=chan(p.id);can(u.id,c.sid,'channels');run('delete from messages where cid=?',c.id);run('delete from channels where id=?',c.id);push(c.sid,{t:'refresh'});return{ok:true}});
-route('POST','/api/servers/:id/invite',({u,p})=>{need(u);can(u.id,+p.id,'invite');const c=crypto.randomBytes(4).toString('hex');run('insert into invites values(?,?)',c,+p.id);return{code:c}});
+route('POST','/api/servers/:id/invite',({u,p})=>{need(u);can(u.id,+p.id,'invite');const c=crypto.randomBytes(4).toString('hex');run('insert into invites values(?,?)',c,+p.id);return{code:c,url:new URL('/invite/'+c,BASE).toString()}});
 route('POST','/api/join/:code',({u,p})=>{need(u);const i=one('select * from invites where code=?',p.code)||ERR('Convite inválido',404);
  if(one('select 1 from bans where sid=? and uid=?',i.sid,u.id))ERR('Você foi banido deste servidor',403);run("insert or ignore into members values(?,?,'member')",i.sid,u.id);push(i.sid,{t:'refresh'});return{...srv(i.sid),role:roleOf(u.id,i.sid)}});
 route('GET','/api/servers/:id/members',({u,p})=>{need(u);if(!roleOf(u.id,+p.id))ERR('Sem acesso',403);const on=new Set([...socks.values()].map(w=>w.u.id));
@@ -127,6 +137,7 @@ route('GET','/api/admin/reports',({u})=>{adm(u);return q('select r.*,u.username 
 route('GET','/api/health',()=>({ok:true,service:'chatcord',database:process.env.DATABASE_URL?'postgres':'sqlite'}));
 function saveMessage(uid,m){rate(uid,'msg',8,1e4);const c=chan(m.cid);if(!roleOf(uid,c.sid))ERR('Sem acesso ao canal',403);if(c.type!=='text')ERR('Canal não aceita mensagens',400);
  const text=String(m.text||'').slice(0,2000).trim(),att=img(m.att),fname=att?String(m.fname||'').replace(/[^\w.\- ]/g,'_').slice(0,80):'';
+ if(att&&process.env.DATABASE_URL&&!one('select id from upload_meta where id=?',att.slice('/uploads/'.length)))ERR('Anexo não encontrado',404);
  if(!text&&!att)ERR('Escreva uma mensagem',400);
  let rep=+m.reply||0;if(rep&&!one('select 1 from messages where id=? and cid=?',rep,c.id))rep=0;
  const id=run('insert into messages(cid,uid,text,att,fname,reply,created) values(?,?,?,?,?,?,?)',c.id,uid,text,att,fname,rep,now()).lastInsertRowid;
@@ -166,9 +177,18 @@ const MT={'.html':'text/html;charset=utf-8','.js':'text/javascript','.css':'text
 const CSP="default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' ws: wss:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'";
 const gz=new Map(),IMG=new Set(['.png','.jpg','.gif','.webp']);
 function serve(req,res,p){
+ // Invitation deep links are loaded by the web app (also in WebView and Electron).
+ if(/^\/invite\/[a-f0-9]{8}$/.test(p))p='/';
  const isUpload=p.startsWith('/uploads/');
  const relative=isUpload?p.slice('/uploads/'.length):(p==='/'?'index.html':p.slice(1));
  if(!relative||relative.includes('\\')||relative.split('/').some(x=>x==='..'||x==='.'||x==='')||relative.includes('\0')){res.writeHead(404);return res.end('404')}
+ if(isUpload&&process.env.DATABASE_URL){
+  const id=relative; if(!/^[a-f0-9]{24}\.[a-z0-9]{2,6}$/.test(id)){res.writeHead(404);return res.end('404')}
+  const meta=one('select * from upload_meta where id=?',id);if(!meta){res.writeHead(404);return res.end('404')}
+  const parts=q('select data from upload_parts where id=? order by seq',id);
+  const h={'content-type':meta.mime,'x-content-type-options':'nosniff','cache-control':'private, max-age=86400','content-disposition':/^image\//.test(meta.mime)?'inline':'attachment; filename="'+String(meta.filename||'arquivo').replace(/["\\\r\n]/g,'_')+'"'};
+  res.writeHead(200,h);for(const part of parts)res.write(Buffer.from(part.data,'base64'));return res.end();
+ }
  const base=isUpload?UP:path.join(ROOT,'public');
  const f=path.resolve(base,relative);
  if(!f.startsWith(base+path.sep)||!fs.existsSync(f)||!fs.statSync(f).isFile()){res.writeHead(404);return res.end('404')}

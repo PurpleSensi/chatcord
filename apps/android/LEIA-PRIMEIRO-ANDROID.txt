@@ -1,0 +1,16 @@
+CHATCORD V12 - CORRECAO DOS PLUGINS GRADLE
+
+Este ZIP e o PROJETO COMPLETO com os arquivos corrigidos no lugar certo.
+O erro Plugin [id: com.android.application] was not found e causado pelo build.gradle.kts sem versao na RAIZ apps/android.
+
+COMO INSTALAR:
+1. Extraia o ZIP em NOVA PASTA (nao misture com a v12 antiga).
+2. Copie da v11 que compilou: gradlew.bat, gradlew e a pasta gradle/wrapper inteira para Chatcord-v12/apps/android. A distribuicao original nao incluiu esses arquivos.
+3. Abra PowerShell dentro de apps/android.
+4. Execute: powershell.exe -ExecutionPolicy Bypass -File .\COMPILAR-CHATCORD-V12.ps1
+5. Se compilar: app/build/outputs/apk/debug/app-debug.apk
+
+O projeto usa Android SDK 35, Android Gradle Plugin 8.7.3, Kotlin 2.0.21, WebRTC io.github.webrtc-sdk:android:150.7871.10, OkHttp 4.12.0.
+
+O arquivo ZIP nao contem um APK nem o wrapper Gradle; estas dependencias sao baixadas pelo Gradle no computador. Nao foi possivel executar compilacao Android neste ambiente.
+NAO altere o Render, TURN ou Neon para reparar a compilacao.

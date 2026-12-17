@@ -1,0 +1,25 @@
+CHATCORD V12.1 - CORRECAO DE TRANSMISSAO ANDROID
+
+IMPORTANTE: O APK ENVIADO ANTES NAO FOI ALTERADO. E PRECISO COMPILAR UM APK NOVO.
+
+O aplicativo Android e um WebView do site https://chatcord1.onrender.com.
+Se o site ainda estiver na v11, o botao de tela nao conhecia a ponte nativa.
+Esta revisao inclui compatibilidade para o botao da v11 e notificacoes de erro.
+A interface v12 incluida no ZIP e a opcao recomendada para publicar no Render.
+
+1. Descompacte o projeto completo numa pasta nova, sem misturar versoes.
+2. Na pasta apps/android, reutilize somente gradlew.bat, gradlew e a pasta gradle/wrapper que ja compilou (caso estejam ausentes).
+3. Abra apps/android no Android Studio e rode COMPILAR-CHATCORD-V12.ps1 (ou gradlew.bat assembleDebug).
+4. Instale app/build/outputs/apk/debug/app-debug.apk. Se a assinatura do debug mudou,
+   remova o aplicativo antigo antes de instalar, sabendo que os dados locais podem ser perdidos.
+5. Entrar numa sala de VOZ no Android, tocar Compartilhar tela, aceitar permissao do sistema.
+6. Entrar na MESMA sala de voz com OUTRA CONTA num PC e verificar se o video aparece.
+7. Para publicar visual v12: atualize GitHub/Render com a raiz do projeto e aguarde deploy Live.
+   NAO sobrescreva as variaveis de ambiente e banco de dados de producao.
+
+Se falhar, capture Logcat filtrando ChatcordShare e informe o texto exibido no aparelho.
+Os logs de erro nao devem conter cookies, segredos TURN ou outros dados privados.
+
+LIMITACOES: nao foi possivel compilar nem executar Android neste ambiente.
+A captura de tela e o WebRTC dependem de permissao do aparelho, de TURN acessivel,
+rede e do servidor atual. Nao ha garantia de ausencia de erros ate os testes reais.

@@ -242,6 +242,48 @@ button:disabled{opacity:.5;cursor:not-allowed}
 @media(min-width:1140px){#voice.has-live-video #tiles .tile.video-active:first-child{grid-column:span 2;min-height:340px}}
 @media(max-width:700px){#tiles .tile:not(.video-active){padding:8px 10px;min-height:60px}#tiles .tile:not(.video-active) .media-avatar{width:34px;height:34px;font-size:15px}#voice.has-live-video #tiles .tile.video-active:first-child{grid-column:span 1}#tiles .tile.video-active{min-height:180px}}
 
+
+/* Chatcord v12 · unified desktop / tablet / Android clean UI */
+:root{--bg0:#11131a;--bg1:#171b25;--bg2:#1e2330;--bg3:#252c3a;--bg4:#31394b;--ln:#31394a;--tx:#f1f4fb;--mu:#a6b2c4;--focus:#8195ec77}
+body{letter-spacing:-.005em}
+#mh,#sh{backdrop-filter:blur(12px);background:color-mix(in srgb,var(--bg2) 92%,transparent)}
+#rail .sv,#chs .ch,.ib,.btn{transition:background-color .15s ease,box-shadow .15s ease,transform .15s ease}
+#side{box-shadow:inset -1px 0 0 #ffffff04}
+#in:focus-within{border-color:color-mix(in srgb,var(--ac) 55%,var(--ln));box-shadow:0 0 0 3px color-mix(in srgb,var(--ac) 10%,transparent)}
+#msgs .m:hover{background:color-mix(in srgb,var(--bg3) 44%,transparent)}
+#voice .voice-head{background:color-mix(in srgb,var(--bg1) 55%,transparent);border-bottom:1px solid var(--ln)}
+#ctl .btn{font-weight:600;box-shadow:none}
+#ctl .btn:active{transform:scale(.97)}
+#tiles .tile.video-active{box-shadow:0 12px 36px #0003;border-color:#ffffff1d}
+#tiles .tile:not(.video-active){border:1px solid var(--ln)}
+#tiles .tile:not(.video-active).sp{border-color:var(--gr)}
+#voice .voice-live{font-weight:650}
+#sb button,#set button{min-height:40px}
+#toast{z-index:100;pointer-events:none}
+#native-share-tip{display:none;color:#b9c9db;font-size:11px;padding:0 15px 8px;text-align:center}
+body.android-native #native-share-tip{display:block}
+body.android-native #ctl #vs{border-color:color-mix(in srgb,var(--ac) 38%,var(--ln))}
+body.android-native #ctl #vs.on{background:#20745c;border-color:#4cbf92;color:#fff}
+@media(max-width:700px){
+ #app{grid-template-columns:52px minmax(0,1fr)!important}
+ #rail{padding:10px 0 8px}
+ #mh{min-height:58px;height:58px}
+ #msgs{padding:12px 6px 7px}
+ #msgs .m{padding:9px 9px}
+ #in{border-radius:14px}
+ #ctl{gap:6px;justify-content:space-evenly;flex-wrap:wrap}
+ #ctl .btn{flex:1 1 70px;max-width:118px;min-height:58px;min-width:53px;border-radius:12px}
+ #tiles{grid-template-columns:1fr!important;gap:9px;padding:12px}
+ #tiles .tile.video-active{width:100%;max-height:none;aspect-ratio:16/9}
+ #voice .voice-head{gap:8px;padding:12px 12px 8px}
+ #voice .voice-head h2{font-size:16px}
+ #set nav{scrollbar-width:none}
+ #sb{padding:20px 15px}
+ #native-share-tip{font-size:10px}
+}
+@media(max-width:420px){#ctl .btn{min-width:49px;flex-basis:60px}#ctl .btn span{font-size:9px}}
+@media(max-height:520px) and (orientation:landscape){#tiles .tile.video-active{max-height:250px}#ctl .btn{min-height:42px;height:42px;flex-direction:row}}
+
 </style></head><body>
 <div id="auth" hidden><form id="af" class="neon"><h1>Chatcord</h1><p style="color:var(--mu);margin:0 0 8px" id="at"></p>
 <div id="f1"><label>Usuário</label><input name="username" autocomplete="username"></div><div id="f0"><label>E-mail</label><input name="email" type="email" autocomplete="email"></div>
@@ -253,7 +295,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <div id="me"><div class="av" id="mav"></div><div class="n" id="mnm"></div><button class="ib" id="bset" title="Configurações" data-ic="cog"></button></div></aside>
 <main id="main"><div id="mh"><button class="ib" id="mb" data-ic="menu" title="Abrir canais" aria-label="Abrir canais" aria-expanded="false"></button><span id="mt"></span><span class="mh-spacer"></span><button class="ib" id="bmem" data-ic="users" style="margin-left:auto" title="Membros" aria-label="Exibir membros"></button></div><div id="msgs"></div>
 <button id="nm" class="btn" hidden>Novas mensagens</button><div id="ty"></div><div id="rp" hidden></div><form id="in"><button type="button" class="ib" id="att" title="Enviar arquivo" data-ic="clip"></button><input id="txt" autocomplete="off" aria-label="Escrever mensagem"><input type="file" id="fl" hidden><button class="btn send-btn" type="submit">Enviar</button></form>
-<div id="voice" hidden><div class="voice-head"><div><h2 id="voice-name">Sala de voz</h2><p class="call-help">Converse e compartilhe com seus amigos</p></div><div class="view-actions"><button id="view-all" type="button" title="Mostrar todos os participantes">▦ <span>Todos</span></button><div class="voice-live">Em chamada</div></div></div><div id="tiles"></div><div id="call-status" class="call-status" role="status" aria-live="polite"></div><div class="voice-footnote">Conexão protegida • Voz e compartilhamento em tempo real</div><div id="ctl"></div></div></main><aside id="mem"></aside></div>
+<div id="voice" hidden><div class="voice-head"><div><h2 id="voice-name">Sala de voz</h2><p class="call-help">Converse e compartilhe com seus amigos</p></div><div class="view-actions"><button id="view-all" type="button" title="Mostrar todos os participantes">▦ <span>Todos</span></button><div class="voice-live">Em chamada</div></div></div><div id="tiles"></div><div id="call-status" class="call-status" role="status" aria-live="polite"></div><div class="voice-footnote">Conexão protegida • Voz e compartilhamento em tempo real</div><div id="ctl"></div><div id="native-share-tip">Ao transmitir sua tela no Android, o sistema pedirá sua autorização e exibirá uma notificação para encerrar a captura.</div></div></main><aside id="mem"></aside></div>
 <div id="ov" hidden><div id="md"></div></div><div id="set" hidden></div><div id="toast" hidden></div>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -261,7 +303,7 @@ const P={hash:'<path d="M4 9h16M4 15h16M10 3 8 21M16 3l-2 18"/>',vol:'<path d="M
 const ic=(n,s=18)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[n]}</svg>`;
 const UA=navigator.userAgent,CAP={os:/Android/i.test(UA)?'Android':/iPhone|iPad|iPod/i.test(UA)||(navigator.platform=='MacIntel'&&navigator.maxTouchPoints>1)?'iOS':/Win/i.test(navigator.platform)?'Windows':/Mac/i.test(navigator.platform)?'macOS':/Linux|X11/i.test(navigator.platform+UA)?'Linux':'Desconhecido',
  browser:/Edg\//.test(UA)?'Edge':/OPR\//.test(UA)?'Opera':/Firefox\//.test(UA)?'Firefox':/Chrome\//.test(UA)?'Chrome':/Safari\//.test(UA)?'Safari':'Outro',touch:navigator.maxTouchPoints>0,
- media:!!navigator.mediaDevices?.getUserMedia,screen:!!navigator.mediaDevices?.getDisplayMedia,sink:'setSinkId' in HTMLMediaElement.prototype,webrtc:!!window.RTCPeerConnection,notif:'Notification' in window,secure:isSecureContext,
+ media:!!navigator.mediaDevices?.getUserMedia,screen:!!navigator.mediaDevices?.getDisplayMedia||!!window.ChatcordNative,sink:'setSinkId' in HTMLMediaElement.prototype,webrtc:!!window.RTCPeerConnection,notif:'Notification' in window,secure:isSecureContext,
  kind:()=>{const w=window.innerWidth||document.documentElement.clientWidth;return w<=700?'Celular':w<=1100?'Tablet':'Computador'}};
 function devClass(){const k={Celular:'mobile',Tablet:'tablet',Computador:'desktop'}[CAP.kind()],r=document.documentElement.classList;r.remove('dev-mobile','dev-tablet','dev-desktop');r.add('dev-'+k);if(k!=='mobile')closeDrawer()}
 function openDrawer(){const s=document.getElementById('side'),b=document.getElementById('drawer-backdrop'),m=document.getElementById('mb');if(!s)return;s.classList.add('open');if(b)b.hidden=false;if(m)m.setAttribute('aria-expanded','true')}
@@ -289,12 +331,13 @@ function themeUI(b){const row=(k,l)=>`<div class="tr"><span>${l}</span><input ty
  <label>Cores da animação</label><div class="pal">${TH.cols.map((c,i)=>`<input type="color" data-rc="${i}" value="${c}">`).join('')}<button class="btn g" id="rca" title="Adicionar cor">${ic('plus',16)}</button><button class="btn g" id="rcr" title="Remover cor">${ic('x',16)}</button></div>
  <label>Aplicar em</label>${[['btn','Botões'],['rail','Servidor selecionado'],['tiles','Quem está falando'],['logo','Logo']].map(([k,l])=>`<div class="sw"><span>${l}</span><input type="checkbox" data-ro="${k}" ${TH.rgbOn.includes(k)?'checked':''}></div>`).join('')}
  <div class="row"><button class="btn g" id="trs">Restaurar padrão</button><button class="btn" id="tsv">Salvar</button></div>`}
-function sysUI(b){const o=v=>v?'Disponível':'Indisponível';b.innerHTML=`<h2>Dispositivo e compatibilidade</h2><table><tr><td>Sistema</td><td>${CAP.os}</td></tr><tr><td>Tipo de aparelho</td><td>${CAP.kind()}</td></tr><tr><td>Tela</td><td>${screen.width}x${screen.height}, janela ${innerWidth}x${innerHeight}, ${innerWidth>innerHeight?'paisagem':'retrato'}</td></tr><tr><td>Navegador</td><td>${CAP.browser}</td></tr><tr><td>Conexão segura (HTTPS)</td><td>${o(CAP.secure)}</td></tr><tr><td>Microfone e câmera</td><td>${o(CAP.media)}</td></tr><tr><td>Compartilhar tela</td><td>${o(CAP.screen)}</td></tr><tr><td>Escolher saída de áudio</td><td>${o(CAP.sink)}</td></tr><tr><td>WebRTC</td><td>${o(CAP.webrtc)}</td></tr><tr><td>Notificações</td><td>${CAP.notif?Notification.permission:'Indisponível'}</td></tr></table>${CAP.notif&&Notification.permission=='default'?'<div class="row"><button class="btn" id="np">Ativar notificações</button></div>':''}`}
+function sysUI(b){const o=v=>v?'Disponível':'Indisponível';b.innerHTML=`<h2>Dispositivo e compatibilidade</h2><table><tr><td>Sistema</td><td>${CAP.os}</td></tr><tr><td>Tipo de aparelho</td><td>${CAP.kind()}</td></tr><tr><td>Tela</td><td>${screen.width}x${screen.height}, janela ${innerWidth}x${innerHeight}, ${innerWidth>innerHeight?'paisagem':'retrato'}</td></tr><tr><td>Navegador</td><td>${CAP.browser}</td></tr><tr><td>Conexão segura (HTTPS)</td><td>${o(CAP.secure)}</td></tr><tr><td>Microfone e câmera</td><td>${o(CAP.media)}</td></tr><tr><td>Compartilhar tela</td><td>${nativeBridge()?'Android nativo (MediaProjection)':o(CAP.screen)}</td></tr><tr><td>Escolher saída de áudio</td><td>${o(CAP.sink)}</td></tr><tr><td>WebRTC</td><td>${o(CAP.webrtc)}</td></tr><tr><td>Notificações</td><td>${CAP.notif?Notification.permission:'Indisponível'}</td></tr></table>${CAP.notif&&Notification.permission=='default'?'<div class="row"><button class="btn" id="np">Ativar notificações</button></div>':''}`}
 function drawTyp(){const t=S.typ[S.cid]||{},n=Object.values(t).filter(v=>Date.now()-v.t<4000).map(v=>v.n);$('#ty').textContent=n.length?(n.length>2?'Várias pessoas estão digitando...':n.join(' e ')+(n.length>1?' estão digitando...':' está digitando...')):''}setInterval(drawTyp,1500);
 function drawRp(){const r=S.reply;$('#rp').hidden=!r;if(r)$('#rp').innerHTML=`<span>Respondendo a <b>${esc(r.display)}</b>: ${esc((r.text||'Anexo').slice(0,60))}</span><button type="button" class="ib" id="rpx">${ic('x',16)}</button>`}
 function gotMsg(m){const mine=m.uid==S.me.id,here=m.cid==S.cid;
  if(here){const e=$('#msgs'),near=e.scrollHeight-e.scrollTop-e.clientHeight<120;S.msgs.push(m);drawMsgs(!near&&!mine);if(!near&&!mine)$('#nm').hidden=false}
- if(!mine&&(!here||document.hidden)){if(!here){S.un[m.cid]=(S.un[m.cid]||0)+1;draw()}if(CAP.notif&&Notification.permission=='granted')new Notification(m.display,{body:m.text||'Enviou um anexo'})}
+ if(!mine&&(!here||document.hidden)){if(!here){S.un[m.cid]=(S.un[m.cid]||0)+1;draw()}if(document.hidden&&nativeBridge())nativeBridgeSend('message-alert',0);
+  else if(CAP.notif&&Notification.permission=='granted')new Notification(m.display,{body:m.text||'Enviou um anexo'})}
  if(S.typ[m.cid])delete S.typ[m.cid][m.uid];drawTyp()}
 document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
  if(d.pv&&V){V.vol[d.pv]=+t.value;t.closest('.tile').firstChild.volume=+t.value*pref.vol}
@@ -389,6 +432,21 @@ async function testTurnRelay(){
   pc.close();toast(relay?'TURN confirmado: o navegador conseguiu um candidato relay.':'Falha no teste TURN: nenhum candidato relay foi obtido. Verifique a rede e as credenciais.');
  }catch(e){toast('Teste TURN: '+callError(e))}
 }
+// Android WebView: the native app publishes a second, video-only WebRTC endpoint.
+// No media is captured until Android displays its system permission dialog.
+let nativeShareActive=false;
+const nativeBridge=()=>!!window.ChatcordNative?.postMessage;
+function nativeBridgeSend(type,channel){
+ if(!nativeBridge()){toast('O aplicativo Android precisa ser atualizado para compartilhar a tela.');return false}
+ try{window.ChatcordNative.postMessage(JSON.stringify({type,channel}));return true}
+ catch(e){toast('Ponte nativa indisponível: '+e.message);return false}
+}
+if(nativeBridge())document.body.classList.add('android-native');
+window.addEventListener('chatcord-native-screen',e=>{
+ const info=e.detail||{};nativeShareActive=!!info.sharing;
+ if(info.message)toast(String(info.message));
+ if(V)ctl();
+});
 const mic=()=>pref.mic?{deviceId:{exact:pref.mic}}:true;
 const callError=e=>{const n=e?.name||'Erro';if(n==='NotAllowedError')return 'Permissão negada. Autorize o microfone ou a captura nas configurações do navegador.';if(n==='NotFoundError')return 'Nenhum dispositivo compatível encontrado.';if(n==='NotReadableError')return 'O dispositivo está sendo usado por outro aplicativo.';if(n==='OverconstrainedError')return 'O dispositivo selecionado não está disponível. Escolha o dispositivo padrão.';if(n==='NotSupportedError')return 'Seu navegador não permite esse recurso.';return n+': '+(e?.message||'Falha na chamada')};
 async function waitSocket(timeout=10000){if(ws?.readyState===WebSocket.OPEN)return;await new Promise((resolve,reject)=>{let t=setTimeout(()=>{cleanup();reject(new Error('Conexão em tempo real indisponível'))},timeout);let w=ws;function cleanup(){clearTimeout(t);w?.removeEventListener('open',open);w?.removeEventListener('close',close)}function open(){cleanup();resolve()}function close(){cleanup();reject(new Error('Conexão com servidor encerrada'))}w?.addEventListener('open',open,{once:true});w?.addEventListener('close',close,{once:true})})}
@@ -417,7 +475,7 @@ function callSound(kind='join',force=false){
  }catch(e){console.debug('Som de chamada indisponível',e)}
 }
 function ctl(){if(!V)return;const b=(id,t,on,i,c='')=>`<button class="btn ${on?'on':''} ${c}" id="${id}">${ic(i,18)}<span>${t}</span></button>`;
- $('#ctl').innerHTML=b('vm',V.muted?'Ativar microfone':'Microfone',V.muted,V.muted?'micoff':'mic')+b('vc',V.cam?'Desligar câmera':'Câmera',!!V.cam,'cam')+(CAP.screen?b('vs',V.scr?'Parar tela':'Compartilhar',!!V.scr,'mon'):'')+b('va','Ativar som',false,'vol')+b('vl','Desconectar',0,'phone','lv')}
+ $('#ctl').innerHTML=b('vm',V.muted?'Ativar microfone':'Microfone',V.muted,V.muted?'micoff':'mic')+b('vc',V.cam?'Desligar câmera':'Câmera',!!V.cam,'cam')+(CAP.screen?b('vs',(V.scr||nativeShareActive)?'Parar tela':'Compartilhar',!!(V.scr||nativeShareActive),'mon'):'')+b('va','Ativar som',false,'vol')+b('vl','Desconectar',0,'phone','lv')}
 
 function localMediaState(){return {cam:!!V?.cam?.getVideoTracks().some(t=>t.readyState==='live'),screen:!!V?.scr?.getVideoTracks().some(t=>t.readyState==='live'),camStream:V?.loc?.id||'',screenStream:V?.scr?.id||''}}
 function sendMediaState(to){if(!V)return;const media=localMediaState();if(to)sig(to,{media});else Object.keys(V.pcs).forEach(id=>sig(id,{media}));refreshMediaIndicators()}
@@ -501,8 +559,8 @@ function dropPeer(id){const p=V?.pcs[id];if(p){callSound('leave');p.pc.close();d
 function addTr(stream,t){Object.values(V.pcs).forEach(p=>p.pc.addTrack(t,stream))}
 function rmTr(t){Object.values(V.pcs).forEach(p=>p.pc.getSenders().filter(s=>s.track===t).forEach(s=>p.pc.removeTrack(s)))}
 async function vcam(){if(!V)return;if(V.cam){V.cam.getTracks().forEach(t=>{rmTr(t);V.loc.removeTrack(t);t.stop()});V.cam=null}else try{V.cam=await navigator.mediaDevices.getUserMedia({video:pref.cam?{deviceId:{exact:pref.cam}}:true});V.cam.getTracks().forEach(t=>{V.loc.addTrack(t);addTr(V.loc,t);t.addEventListener('ended',()=>{if(V?.cam){V.cam=null;sendMediaState();tile('me',V.loc,S.me.display+' (você)',true);ctl()}})})}catch(e){toast('Câmera: '+callError(e))}if(V){tile('me',V.loc,S.me.display+' (você)',true);sendMediaState();ctl()}}
-async function vscr(){if(!V)return;if(V.scr){V.scr.getTracks().forEach(t=>{rmTr(t);t.stop()});const old=document.querySelector('.tile[data-s="scr"]');if(old){if(document.fullscreenElement===old)document.exitFullscreen().catch(()=>{});old.remove()}V.scr=null}else try{if(!navigator.mediaDevices?.getDisplayMedia)throw new DOMException('Navegador não permite compartilhar tela','NotSupportedError');const s=await navigator.mediaDevices.getDisplayMedia({video:{height:{ideal:pref.q||720},frameRate:{ideal:30}},audio:false});if(!V){s.getTracks().forEach(t=>t.stop());return}V.scr=s;s.getTracks().forEach(t=>addTr(s,t));tile('scr',s,'Tela de '+S.me.display,true);s.getVideoTracks()[0].onended=()=>{if(V?.scr===s)vscr()}}catch(e){toast('Compartilhar tela: '+callError(e))}if(V){sendMediaState();ctl()}}
-async function vleave(){if(!V)return;callSound('leave');wsend({t:'vleave'});Object.values(V.pcs).forEach(p=>p.pc.close());[V.loc,V.cam,V.scr].forEach(s=>s&&s.getTracks().forEach(t=>t.stop()));V=null;if(document.fullscreenElement?.classList?.contains('tile'))document.exitFullscreen().catch(()=>{});$('#tiles').classList.remove('is-focused');$('#tiles').innerHTML='';callStatus('');draw()}
+async function vscr(){if(!V)return;if(nativeBridge()){nativeBridgeSend(nativeShareActive?'share-stop':'share-start',V.cid);return}if(V.scr){V.scr.getTracks().forEach(t=>{rmTr(t);t.stop()});const old=document.querySelector('.tile[data-s="scr"]');if(old){if(document.fullscreenElement===old)document.exitFullscreen().catch(()=>{});old.remove()}V.scr=null}else try{if(!navigator.mediaDevices?.getDisplayMedia)throw new DOMException('Navegador não permite compartilhar tela','NotSupportedError');const s=await navigator.mediaDevices.getDisplayMedia({video:{height:{ideal:pref.q||720},frameRate:{ideal:30}},audio:false});if(!V){s.getTracks().forEach(t=>t.stop());return}V.scr=s;s.getTracks().forEach(t=>addTr(s,t));tile('scr',s,'Tela de '+S.me.display,true);s.getVideoTracks()[0].onended=()=>{if(V?.scr===s)vscr()}}catch(e){toast('Compartilhar tela: '+callError(e))}if(V){sendMediaState();ctl()}}
+async function vleave(){if(!V)return;if(nativeShareActive)nativeBridgeSend('share-stop',V.cid);callSound('leave');wsend({t:'vleave'});Object.values(V.pcs).forEach(p=>p.pc.close());[V.loc,V.cam,V.scr].forEach(s=>s&&s.getTracks().forEach(t=>t.stop()));V=null;if(document.fullscreenElement?.classList?.contains('tile'))document.exitFullscreen().catch(()=>{});$('#tiles').classList.remove('is-focused');$('#tiles').innerHTML='';callStatus('');draw()}
 // Clique direto em um vídeo remoto ativa reprodução quando autoplay for bloqueado.
 document.addEventListener('click',e=>{const d=e.target.closest?.('.tile[data-p]');if(d){const a=d.querySelector('audio');if(a){a.muted=false;a.play().catch(()=>{})}}});
 // ---- configurações

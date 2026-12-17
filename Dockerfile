@@ -5,7 +5,7 @@ RUN npm install --omit=dev
 COPY server.js postgres.js postgres-worker.js ./
 COPY public ./public
 ENV NODE_ENV=production PORT=3000 DATA_DIR=/data
-RUN mkdir /data && chown node:node /data
+RUN mkdir -p /data/uploads && chown -R node:node /data
 USER node
 EXPOSE 3000
 CMD ["node","server.js"]

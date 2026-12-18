@@ -7,6 +7,8 @@ import android.os.*
 import android.util.Log
 import android.webkit.CookieManager
 import android.media.projection.MediaProjection
+import android.content.res.Configuration
+import android.view.WindowManager
 import org.json.JSONObject
 import org.webrtc.*
 import okhttp3.*
@@ -53,6 +55,8 @@ class ScreenShareService : Service() {
     private var currentSocketId = ""
     private var voiceChannel = 0
     private val peers = ConcurrentHashMap<String, NativePeer>()
+    // Guard against a second capture session or accidental duplicate initializations.
+    private var videoStarted = false
     private var running = false
     private val lock = Any()
     private var iceServers: List<PeerConnection.IceServer> = emptyList()
@@ -125,6 +129,7 @@ class ScreenShareService : Service() {
     }
 
     private fun startVideo(projectionIntent: Intent) {
+        if (videoStarted) return
         PeerConnectionFactory.initialize(
             PeerConnectionFactory.InitializationOptions.builder(applicationContext).createInitializationOptions())
         egl = EglBase.create()
@@ -140,11 +145,20 @@ class ScreenShareService : Service() {
         texture = SurfaceTextureHelper.create("Chatcord-Screen", egl!!.eglBaseContext)
         capturer!!.initialize(texture, applicationContext, source.capturerObserver)
         if (!running || stopping) return
+        // Constrain screen encoder dimensions to reduce memory and GPU pressure.
+        // Avoid requesting full display pixels on 1080p/1440p Android phones.
         val metrics = resources.displayMetrics
-        val width = (metrics.widthPixels.coerceIn(360, 1280) / 2) * 2
-        val height = (metrics.heightPixels.coerceIn(640, 1920) / 2) * 2
-        Log.i("ChatcordShare", "Starting screen capturer ${width}x${height}")
-        capturer!!.startCapture(width, height, 15)
+        val rawW = metrics.widthPixels.coerceAtLeast(2)
+        val rawH = metrics.heightPixels.coerceAtLeast(2)
+        val economical = getSharedPreferences("capture", MODE_PRIVATE).getBoolean("economy", false)
+        val maxLong = if (economical) 640.0 else 1280.0
+        val maxShort = if (economical) 360.0 else 720.0
+        val scale = minOf(1.0, maxLong / maxOf(rawW, rawH), maxShort / minOf(rawW, rawH))
+        val width = ((rawW * scale).toInt().coerceAtLeast(2) / 2) * 2
+        val height = ((rawH * scale).toInt().coerceAtLeast(2) / 2) * 2
+        Log.i("ChatcordShare", "Starting capture ${width}x${height} @${if (economical) 8 else 12} fps")
+        capturer!!.startCapture(width, height, if (economical) 8 else 12)
+        videoStarted = true
         if (!running || stopping) return
         streamId = "chatcord-android-screen-${System.currentTimeMillis()}"
         videoTrack = factory!!.createVideoTrack("screen-video", source)
@@ -406,6 +420,7 @@ class ScreenShareService : Service() {
             try { videoSource?.dispose() } catch (e: Throwable) { Log.w("ChatcordShare", "source.dispose", e) }
             try { factory?.dispose() } catch (e: Throwable) { Log.w("ChatcordShare", "factory.dispose", e) }
             try { egl?.release() } catch (e: Throwable) { Log.w("ChatcordShare", "egl.release", e) }
+            videoStarted = false
             try { stopForeground(STOP_FOREGROUND_REMOVE) } catch (e: Throwable) { Log.w("ChatcordShare", "foreground", e) }
             mainHandler.post { report(false, message); stopSelf() }
             captureThread.quitSafely()

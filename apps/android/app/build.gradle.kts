@@ -10,8 +10,8 @@ android {
         applicationId = "com.chatcord.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 13
-        versionName = "1.2.1"
+        versionCode = 15
+        versionName = "1.5.0"
     }
     buildTypes { release { isMinifyEnabled = false } }
     compileOptions {

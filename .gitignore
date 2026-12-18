@@ -3,3 +3,11 @@ node_modules/
 .env.*
 data.db*
 uploads/
+
+# Artefatos de compilação - não enviar ao GitHub
+apps/windows/dist/
+apps/windows/node_modules/
+**/build/
+.gradle/
+*.apk
+*.aab

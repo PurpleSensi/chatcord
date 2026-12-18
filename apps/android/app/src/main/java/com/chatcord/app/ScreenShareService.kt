@@ -158,6 +158,14 @@ class ScreenShareService : Service() {
                 iceServers = result
                 if (iceServers.isEmpty()) error("Nenhum servidor ICE válido")
             }
+            // Do not claim success when the Render deployment is an outdated build.
+            val buildReq = Request.Builder().url("$BASE/api/build").header("Cookie", cookie).build()
+            network.newCall(buildReq).execute().use { response ->
+                if (!response.isSuccessful) error("Servidor Chatcord desatualizado: publique a v15 no Render")
+                val version = JSONObject(response.body?.string().orEmpty())
+                if (version.optInt("androidScreenShareProtocol", 0) < 2)
+                    error("Servidor desatualizado para transmissão Android. Atualize o Render para v15.")
+            }
             if (!running) return
             val wsReq = Request.Builder().url("wss://chatcord1.onrender.com/ws")
                 .header("Cookie", cookie).header("Origin", BASE).build()
@@ -206,6 +214,12 @@ class ScreenShareService : Service() {
                 report(true, if (list.length() == 0) "Captura ativa. Aguardando alguém entrar na sala." else
                     "Conectando vídeo a ${list.length()} participante(s)...")
             }
+            "vpeer" -> {
+                if (m.optInt("cid") == voiceChannel) {
+                    val id = m.optString("id")
+                    if (id.isNotBlank() && id != currentSocketId) makePeer(id)
+                }
+            }
             "vleave" -> peers.remove(m.optString("id"))?.pc?.close()
             "err" -> {
                 val reason = m.optString("m", "Servidor recusou a entrada na sala")
@@ -227,7 +241,11 @@ class ScreenShareService : Service() {
         config.continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
         val pc = factory?.createPeerConnection(config, object : PeerConnection.Observer {
             override fun onSignalingChange(state: PeerConnection.SignalingState?) {}
-            override fun onIceConnectionChange(state: PeerConnection.IceConnectionState?) {}
+            override fun onIceConnectionChange(state: PeerConnection.IceConnectionState?) {
+                android.util.Log.i("ChatcordShare", "ICE para $id: $state")
+                if (state == PeerConnection.IceConnectionState.FAILED)
+                    report(true, "Tela capturada, mas ICE falhou para um participante. Confira TURN no Render.")
+            }
             override fun onIceConnectionReceivingChange(receiving: Boolean) {}
             override fun onIceGatheringChange(state: PeerConnection.IceGatheringState?) {}
             override fun onIceCandidate(candidate: IceCandidate?) {
@@ -246,7 +264,7 @@ class ScreenShareService : Service() {
                     PeerConnection.PeerConnectionState.CONNECTED ->
                         report(true, "Tela transmitida · conexão estabelecida")
                     PeerConnection.PeerConnectionState.FAILED ->
-                        report(false, "Conexão WebRTC falhou. Verifique TURN e a rede dos participantes.")
+                        report(true, "Tela capturada, mas conexão WebRTC falhou. Confira TURN e a rede.")
                     else -> Unit
                 }
             }

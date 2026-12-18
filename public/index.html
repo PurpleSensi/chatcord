@@ -383,7 +383,10 @@ document.addEventListener('change',e=>{const t=e.target,d=t.dataset;if(t.id==='s
  else if(d.ro){TH.rgbOn=t.checked?[...new Set([...TH.rgbOn,d.ro])]:TH.rgbOn.filter(k=>k!=d.ro);applyTheme(TH)}});
 let T0;const toast=t=>{const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(T0);T0=setTimeout(()=>e.hidden=true,3500)};
 const api=(m,u,b)=>fetch('/api'+u,{method:m,headers:{'content-type':'application/json'},body:b&&JSON.stringify(b)}).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Erro');return j});
-const upf=async f=>{if(!f)throw new Error('Escolha um arquivo');if(f.size>10*1024*1024)throw new Error('Limite de 10 MB por arquivo');const r=await fetch('/api/upload',{method:'POST',headers:{'content-type':'application/octet-stream','x-filename':encodeURIComponent(f.name)},body:f});const j=await r.json();if(!r.ok)throw new Error(j.error);return j},up=async f=>(await upf(f)).url;
+let uploadLimitBytes=25*1024*1024;
+async function loadUploadLimit(){try{const r=await fetch('/api/upload-config');if(r.ok){const j=await r.json();if(Number.isSafeInteger(j.maxBytes)&&j.maxBytes>0)uploadLimitBytes=j.maxBytes}}catch(e){console.warn('Configuração de anexos indisponível',e)}}
+loadUploadLimit();
+const upf=async f=>{if(!f)throw new Error('Escolha um arquivo');if(f.size>uploadLimitBytes)throw new Error('Arquivo maior que o limite do servidor: '+Math.round(uploadLimitBytes/1048576)+' MB');const r=await fetch('/api/upload',{method:'POST',headers:{'content-type':'application/octet-stream','x-filename':encodeURIComponent(f.name)},body:f});const j=await r.json();if(!r.ok)throw new Error(j.error);return j},up=async f=>(await upf(f)).url;
 function markThemeDirty(){const e=$('#theme-save-state');if(e)e.textContent='● Alterações não salvas. Clique em Salvar aparência.'}
 let S={me:null,sv:[],sid:0,cid:0,msgs:[],mem:[],un:{},occ:{},typ:{},reply:null},ws,myId,V=null,pref=(()=>{try{return JSON.parse(localStorage.getItem('pref')||'{"vol":1}')}catch{return{vol:1}}})();
 function applyPref(){localStorage.setItem('pref',JSON.stringify(pref))}applyPref();
@@ -419,6 +422,7 @@ function connect(){ws=new WebSocket((location.protocol=='https:'?'wss://':'ws://
   else if(m.t=='pres'){clearTimeout(pt);pt=setTimeout(async()=>{if(S.sid){[S.mem,S.occ]=await Promise.all([api('GET','/servers/'+S.sid+'/members'),api('GET','/servers/'+S.sid+'/voice')]);drawMem();draw()}},500)}
   else if(m.t=='vstate'){if(m.sid==S.sid){S.occ=m.occ;draw()}}
   else if(m.t=='peers'&&V){m.peers.forEach(p=>mkpc(p.id,p.name,p.uid));callSummary()}
+  else if(m.t=='vpeer'&&V&&m.cid===V.cid&&m.id!==myId){mkpc(m.id,m.name,m.uid);callSummary()}
   else if(m.t=='sig')onSig(m.from,m.data,m.name,m.uid);
   else if(m.t=='forcemute'&&V){V.muted=true;V.loc.getAudioTracks().forEach(t=>t.enabled=false);ctl();toast('Você foi silenciado por '+m.by)}
   else if(m.t=='err')toast(m.m);
@@ -472,6 +476,7 @@ async function testTurnRelay(){
 // No media is captured until Android displays its system permission dialog.
 let nativeShareActive=false;
 const nativeBridge=()=>!!window.ChatcordNative?.postMessage;
+if(nativeBridge()){fetch('/api/build',{cache:'no-store'}).then(async r=>{const v=await r.json();if(!v.androidScreenShareProtocol||v.androidScreenShareProtocol<2)toast('Atualize o servidor Chatcord no Render para habilitar transmissão Android.')}).catch(()=>{})}
 function nativeBridgeSend(type,channel){
  if(!nativeBridge()){toast('O aplicativo Android precisa ser atualizado para compartilhar a tela.');return false}
  try{window.ChatcordNative.postMessage(JSON.stringify({type,channel}));return true}

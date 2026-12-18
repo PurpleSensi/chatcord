@@ -2,6 +2,10 @@ import http from 'node:http';import fs from 'node:fs';import path from 'node:pat
 import {PostgresSync} from './postgres.js';import {DatabaseSync} from 'node:sqlite';import {WebSocketServer} from 'ws';import zlib from 'node:zlib';
 const PORT=process.env.PORT||3000,ROOT=process.cwd(),BASE=process.env.BASE_URL||process.env.RENDER_EXTERNAL_URL||'http://localhost:'+PORT;
 const DATA=path.resolve(process.env.DATA_DIR||ROOT),UP=path.join(DATA,'uploads');
+// Configurable safety limit. Unlimited payloads cannot be safely hosted by Node/Neon.
+// Use object storage for larger files and set MAX_UPLOAD_MB based on hosting quotas.
+const MAX_UPLOAD_MB=Math.min(100,Math.max(1,Number(process.env.MAX_UPLOAD_MB)||25));
+const MAX_UPLOAD_BYTES=Math.floor(MAX_UPLOAD_MB*1024*1024);
 fs.mkdirSync(UP,{recursive:true});
 if(process.env.NODE_ENV==='production'&&!process.env.DATABASE_URL)throw new Error('DATABASE_URL necessária em produção para manter contas e mensagens');
 const db=process.env.DATABASE_URL?new PostgresSync():new DatabaseSync(path.join(DATA,'data.db'));
@@ -48,7 +52,9 @@ const srv=id=>({...one('select * from servers where id=?',id),channels:q('select
 const chan=id=>one('select * from channels where id=?',id)||ERR('Canal não encontrado',404);
 const R=[],route=(m,p,f)=>R.push([m,new RegExp('^'+p.replace(/:(\w+)/g,'(?<$1>[^/]+)')+'$'),f]);
 const J=(res,c,o)=>{res.writeHead(c,{'content-type':'application/json'});res.end(JSON.stringify(o))};
-const body=r=>new Promise((res,rej)=>{const c=[];let n=0;const limit=r.url?.startsWith('/api/upload')?10*1024*1024:1024*1024;r.on('data',d=>{n+=d.length;if(n>limit){rej({c:413,m:'Arquivo muito grande: limite de 10 MB'});r.destroy()}else c.push(d)});r.on('end',()=>res(Buffer.concat(c)));r.on('error',rej)});
+const body=r=>new Promise((res,rej)=>{const c=[];let n=0;const limit=r.url?.startsWith('/api/upload')?MAX_UPLOAD_BYTES:1024*1024;r.on('data',d=>{n+=d.length;if(n>limit){rej({c:413,m:`Arquivo muito grande: limite de ${MAX_UPLOAD_MB} MB`});r.destroy()}else c.push(d)});r.on('end',()=>res(Buffer.concat(c)));r.on('error',rej)});
+route('GET','/api/upload-config',()=>({maxBytes:MAX_UPLOAD_BYTES,maxMB:MAX_UPLOAD_MB,storage:process.env.DATABASE_URL?'postgres':'local',note:'Anexos sem limite exigem armazenamento de objetos e cotas de provedor.'}));
+route('GET','/api/build',()=>({version:'15.0',androidScreenShareProtocol:2,uploadMaxBytes:MAX_UPLOAD_BYTES}));
 const tries=new Map(),mail=(to,s,l)=>console.log(`[E-MAIL para ${to}] ${s}: ${l}`);
 // ---- auth
 route('POST','/api/register',({b,res})=>{const {email='',username='',password=''}=b;
@@ -82,10 +88,10 @@ route('POST','/api/me/delete',({u,b,res})=>{need(u);if(!check(String(b.password|
  for(const t of ['members','bans','sessions','tokens'])run(`delete from ${t} where uid=?`,u.id);run('delete from users where id=?',u.id);res.setHeader('set-cookie','s=; Max-Age=0; Path=/');return{ok:true}});
 route('GET','/api/users/:id',({u,p})=>{need(u);return pub(one('select * from users where id=?',+p.id))||ERR('Não encontrado',404)});
 const MAG=[['png',[0x89,0x50,0x4e,0x47]],['jpg',[0xff,0xd8,0xff]],['gif',[0x47,0x49,0x46,0x38]]],FILES=['pdf','txt','zip','docx','xlsx','pptx','mp3','wav','mp4','webm','csv'];
-route('POST','/api/upload',({u,req,raw})=>{need(u);rate(u.id,'up',20,6e4);if(!raw.length||raw.length>10*1024*1024)ERR('Arquivo vazio ou maior que 10 MB');
+route('POST','/api/upload',({u,req,raw})=>{need(u);rate(u.id,'up',20,6e4);if(!raw.length||raw.length>MAX_UPLOAD_BYTES)ERR(`Arquivo vazio ou maior que ${MAX_UPLOAD_MB} MB`);
  let name='arquivo';try{name=decodeURIComponent(String(req.headers['x-filename']||'arquivo'))}catch{}name=name.replace(/[^\w.\- ]/g,'_').slice(0,80);let ext=(name.split('.').pop()||'').toLowerCase();
  const mg=MAG.find(([,m])=>m.every((b,i)=>raw[i]===b))?.[0]||(raw.subarray(0,4).toString()==='RIFF'&&raw.subarray(8,12).toString()==='WEBP'?'webp':null),isImg=!!mg;
- if(isImg){if(raw.length>8e6)ERR('Imagem maior que 8 MB');ext=mg}else if(!FILES.includes(ext))ERR('Tipo de arquivo não permitido');
+ if(isImg){if(raw.length>MAX_UPLOAD_BYTES)ERR(`Imagem maior que ${MAX_UPLOAD_MB} MB`);ext=mg}else if(!FILES.includes(ext))ERR('Tipo de arquivo não permitido');
  const n=crypto.randomBytes(12).toString('hex')+'.'+ext;
  // Render free has ephemeral disk. On Neon, store chunks in Postgres so attachments survive redeploys.
  if(process.env.DATABASE_URL){
@@ -220,7 +226,7 @@ function onMsg(ws,m){const uid=ws.u.id;
   if(!g||g.uid!==uid||!text||!roleOf(uid,g.sid))return;run('update messages set text=?,edited=1 where id=?',text,g.id);push(g.sid,{t:'edit',id:g.id,cid:g.cid,text})}
  else if(m.t==='typing'){const c=chan(m.cid);if(!roleOf(uid,c.sid)||!ok(uid,'typ',3,5e3))return;for(const w of socks.values())if(w!==ws&&roleOf(w.u.id,c.sid))send(w,{t:'typing',cid:c.id,uid,name:ws.u.display})}
  else if(m.t==='vjoin'){const c=chan(m.cid);if(!roleOf(uid,c.sid)||c.type!=='voice')return;rate(uid,'vj',10,6e4);leaveV(ws);ws.vc=c.id;ws.vsid=c.sid;const peers=[];
-  for(const w of socks.values())if(w!==ws&&w.vc===c.id)peers.push({id:w.id,name:w.u.display,uid:w.u.id});send(ws,{t:'peers',peers,cid:c.id});vstate(c.sid)}
+  for(const w of socks.values())if(w!==ws&&w.vc===c.id){peers.push({id:w.id,name:w.u.display,uid:w.u.id});send(w,{t:'vpeer',id:ws.id,name:ws.u.display,uid:ws.u.id,cid:c.id})}send(ws,{t:'peers',peers,cid:c.id});vstate(c.sid)}
  else if(m.t==='vleave')leaveV(ws);
  else if(m.t==='vmute'){const w=socks.get(m.to);if(w&&w.vc&&w.vc===ws.vc&&RANK[roleOf(uid,ws.vsid)]>=1&&RANK[roleOf(uid,ws.vsid)]>RANK[roleOf(w.u.id,ws.vsid)])send(w,{t:'forcemute',by:ws.u.display})}
  else if(m.t==='sig'){const w=socks.get(m.to);if(!ws.vc||!w||!w.vc||w.vc!==ws.vc||w.vsid!==ws.vsid)return;const dat=m.data;if(!dat||typeof dat!=='object'||JSON.stringify(dat).length>32000)return;send(w,{t:'sig',from:ws.id,name:ws.u.display,uid,data:dat})}}

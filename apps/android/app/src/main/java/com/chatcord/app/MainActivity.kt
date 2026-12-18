@@ -182,7 +182,12 @@ class MainActivity : Activity() {
         if (ScreenShareService.active) { updateScreenState(true, "Transmissão já está ativa"); return }
         requestedChannel = channel
         val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
-        startActivityForResult(manager.createScreenCaptureIntent(), captureCode)
+        try {
+            startActivityForResult(manager.createScreenCaptureIntent(), captureCode)
+        } catch (e: RuntimeException) {
+            android.util.Log.e("ChatcordShare", "PERMISSION_DIALOG_FAILED", e)
+            updateScreenState(false, "Permissão de tela indisponível: ${e.message}")
+        }
     }
     private fun stopScreenShare() {
         startService(Intent(this, ScreenShareService::class.java).setAction(ScreenShareService.ACTION_STOP))
@@ -232,7 +237,13 @@ class MainActivity : Activity() {
                     .putExtra(ScreenShareService.EXTRA_RESULT, resultCode)
                     .putExtra(ScreenShareService.EXTRA_CAPTURE, data)
                     .putExtra(ScreenShareService.EXTRA_CHANNEL, requestedChannel)
-                startForegroundService(share)
+                try {
+                    if (Build.VERSION.SDK_INT >= 26) startForegroundService(share)
+                    else startService(share)
+                } catch (e: RuntimeException) {
+                    android.util.Log.e("ChatcordShare", "SERVICE_LAUNCH_FAILED", e)
+                    updateScreenState(false, "Não foi possível iniciar serviço: ${e.message}")
+                }
             } else updateScreenState(false, "Compartilhamento cancelado")
             requestedChannel = -1
         }

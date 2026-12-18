@@ -4,6 +4,7 @@ import android.app.*
 import android.content.*
 import android.content.pm.ServiceInfo
 import android.os.*
+import android.util.Log
 import android.webkit.CookieManager
 import android.media.projection.MediaProjection
 import org.json.JSONObject
@@ -34,8 +35,13 @@ class ScreenShareService : Service() {
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val captureThread = HandlerThread("Chatcord-Capture").apply { start() }
+    private val captureHandler = Handler(captureThread.looper)
+    @Volatile private var stopping = false
     private val network = OkHttpClient.Builder().connectTimeout(12, TimeUnit.SECONDS)
         .readTimeout(12, TimeUnit.SECONDS).build()
+    private val websocketClient = network.newBuilder().readTimeout(0, TimeUnit.SECONDS)
+        .pingInterval(20, TimeUnit.SECONDS).build()
     private var signaling: WebSocket? = null
     private var factory: PeerConnectionFactory? = null
     private var egl: EglBase? = null
@@ -70,7 +76,7 @@ class ScreenShareService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) { stopCapture("Transmissão encerrada"); return START_NOT_STICKY }
         if (intent?.action != ACTION_START) return START_NOT_STICKY
-        if (running) return START_NOT_STICKY
+        if (running || stopping) return START_NOT_STICKY
         @Suppress("DEPRECATION")
         val permissionData: Intent? = if (Build.VERSION.SDK_INT >= 33)
             intent.getParcelableExtra(EXTRA_CAPTURE, Intent::class.java)
@@ -98,11 +104,21 @@ class ScreenShareService : Service() {
             active = true
             voiceChannel = channelId
             report(true, "Solicitando conexão de transmissão...")
-            startVideo(permissionData)
-            // Never perform network I/O on the UI thread.
-            Thread({ initializeSignaling() }, "Chatcord-TURN").start()
-        } catch (e: Exception) {
-            report(false, "Não foi possível iniciar a captura: ${e.message}")
+            // Critical: MediaProjection and WebRTC may allocate graphics resources or
+            // block. Never initialize them on the Android main thread (ANR/crash).
+            captureHandler.post {
+                if (!running || stopping) return@post
+                try {
+                    startVideo(permissionData)
+                    if (running && !stopping) initializeSignaling()
+                } catch (e: Throwable) {
+                    Log.e("ChatcordShare", "START_CAPTURE_FAILED", e)
+                    mainHandler.post { stopCapture("Falha ao iniciar tela: ${e.javaClass.simpleName}: ${e.message ?: "ver Logcat"}") }
+                }
+            }
+        } catch (e: Throwable) {
+            Log.e("ChatcordShare", "FOREGROUND_START_FAILED", e)
+            report(false, "Não foi possível iniciar a captura: ${e.javaClass.simpleName}: ${e.message}")
             stopCapture("Captura não iniciada")
         }
         return START_NOT_STICKY
@@ -123,10 +139,13 @@ class ScreenShareService : Service() {
         })
         texture = SurfaceTextureHelper.create("Chatcord-Screen", egl!!.eglBaseContext)
         capturer!!.initialize(texture, applicationContext, source.capturerObserver)
+        if (!running || stopping) return
         val metrics = resources.displayMetrics
         val width = (metrics.widthPixels.coerceIn(360, 1280) / 2) * 2
         val height = (metrics.heightPixels.coerceIn(640, 1920) / 2) * 2
+        Log.i("ChatcordShare", "Starting screen capturer ${width}x${height}")
         capturer!!.startCapture(width, height, 15)
+        if (!running || stopping) return
         streamId = "chatcord-android-screen-${System.currentTimeMillis()}"
         videoTrack = factory!!.createVideoTrack("screen-video", source)
     }
@@ -169,7 +188,7 @@ class ScreenShareService : Service() {
             if (!running) return
             val wsReq = Request.Builder().url("wss://chatcord1.onrender.com/ws")
                 .header("Cookie", cookie).header("Origin", BASE).build()
-            signaling = network.newWebSocket(wsReq, object : WebSocketListener() {
+            signaling = websocketClient.newWebSocket(wsReq, object : WebSocketListener() {
                 override fun onOpen(webSocket: WebSocket, response: Response) {
                     report(true, "Conectando a transmissão à sala...")
                 }
@@ -358,27 +377,43 @@ class ScreenShareService : Service() {
     }
 
     private fun report(isActive: Boolean, text: String) {
+        Log.i("ChatcordShare", "status=$isActive detail=$text")
         active = isActive
         mainHandler.post { onState?.invoke(isActive, text) }
     }
     private fun stopCapture(message: String) {
-        synchronized(lock) { if (!running && !active) { stopSelf(); return }; running = false }
+        synchronized(lock) {
+            if (stopping) return
+            stopping = true
+            running = false
+        }
         active = false
-        signaling?.send(JSONObject().put("t", "vleave").toString())
-        signaling?.close(1000, "Share stopped")
-        signaling = null
-        peers.values.forEach { try { it.pc?.close(); it.pc?.dispose() } catch (_: Exception) {} }
-        peers.clear()
-        try { capturer?.stopCapture() } catch (_: Exception) {}
-        try { capturer?.dispose() } catch (_: Exception) {}
-        try { texture?.dispose() } catch (_: Exception) {}
-        try { videoTrack?.dispose() } catch (_: Exception) {}
-        try { videoSource?.dispose() } catch (_: Exception) {}
-        try { factory?.dispose() } catch (_: Exception) {}
-        try { egl?.release() } catch (_: Exception) {}
-        report(false, message)
-        stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
+        // WebRTC shutdown and MediaProjection callbacks can be re-entrant; keep
+        // native disposal off the UI thread and isolate each operation.
+        captureHandler.post {
+            try { signaling?.send(JSONObject().put("t", "vleave").toString()) } catch (e: Throwable) { Log.w("ChatcordShare", "vleave", e) }
+            try { signaling?.close(1000, "Share stopped") } catch (e: Throwable) { Log.w("ChatcordShare", "socket", e) }
+            signaling = null
+            peers.values.forEach { peer ->
+                try { peer.pc?.close() } catch (e: Throwable) { Log.w("ChatcordShare", "pc.close", e) }
+                try { peer.pc?.dispose() } catch (e: Throwable) { Log.w("ChatcordShare", "pc.dispose", e) }
+            }
+            peers.clear()
+            try { capturer?.stopCapture() } catch (e: Throwable) { Log.w("ChatcordShare", "stopCapture", e) }
+            try { capturer?.dispose() } catch (e: Throwable) { Log.w("ChatcordShare", "capturer.dispose", e) }
+            try { texture?.dispose() } catch (e: Throwable) { Log.w("ChatcordShare", "texture.dispose", e) }
+            try { videoTrack?.dispose() } catch (e: Throwable) { Log.w("ChatcordShare", "track.dispose", e) }
+            try { videoSource?.dispose() } catch (e: Throwable) { Log.w("ChatcordShare", "source.dispose", e) }
+            try { factory?.dispose() } catch (e: Throwable) { Log.w("ChatcordShare", "factory.dispose", e) }
+            try { egl?.release() } catch (e: Throwable) { Log.w("ChatcordShare", "egl.release", e) }
+            try { stopForeground(STOP_FOREGROUND_REMOVE) } catch (e: Throwable) { Log.w("ChatcordShare", "foreground", e) }
+            mainHandler.post { report(false, message); stopSelf() }
+            captureThread.quitSafely()
+        }
     }
-    override fun onDestroy() { if (running || active) stopCapture("Transmissão encerrada"); super.onDestroy() }
+    override fun onDestroy() {
+        if (running || active) stopCapture("Transmissão encerrada")
+        if (!stopping) captureThread.quitSafely()
+        super.onDestroy()
+    }
 }

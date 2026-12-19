@@ -316,6 +316,9 @@ body{font-family:Inter,'Segoe UI',ui-sans-serif,system-ui,sans-serif;letter-spac
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 @media(max-width:1000px){#app{grid-template-columns:70px 230px minmax(0,1fr)}}
 @media(max-width:700px){#app{grid-template-columns:52px minmax(0,1fr)!important}#main{min-width:0}#msgs{padding:7px 4px}#in{margin:0 10px 10px}#sb{padding:22px 18px}#sb .tr{grid-template-columns:105px 44px minmax(80px,1fr)}#set nav{padding:9px}#rail{gap:8px}}
+
+/* Ajusta a transmissão vertical à área de vídeo sem cortar a imagem. */
+.tile.video-active > video { position:absolute !important; inset:0 !important; width:100% !important; height:100% !important; max-width:100% !important; max-height:100% !important; object-fit:contain !important; object-position:center !important; }
 </style></head><body>
 <div id="auth" hidden><form id="af" class="neon"><h1>Chatcord</h1><p style="color:var(--mu);margin:0 0 8px" id="at"></p>
 <div id="f1"><label>Usuário</label><input name="username" autocomplete="username"></div><div id="f0"><label>E-mail</label><input name="email" type="email" autocomplete="email"></div>

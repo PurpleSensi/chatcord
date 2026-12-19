@@ -1,5 +1,5 @@
 import http from 'node:http';import fs from 'node:fs';import path from 'node:path';import crypto from 'node:crypto';
-import {PostgresSync} from './postgres.js';import {DatabaseSync} from 'node:sqlite';import {WebSocketServer} from 'ws';import zlib from 'node:zlib';
+import {mailProviderReady,sendMail} from './mail-provider.js';import {PostgresSync} from './postgres.js';import {DatabaseSync} from 'node:sqlite';import {WebSocketServer} from 'ws';import zlib from 'node:zlib';
 const PORT=process.env.PORT||3000,ROOT=process.cwd(),BASE=process.env.BASE_URL||process.env.RENDER_EXTERNAL_URL||'http://localhost:'+PORT;
 const DATA=path.resolve(process.env.DATA_DIR||ROOT),UP=path.join(DATA,'uploads');
 // Configurable safety limit. Unlimited payloads cannot be safely hosted by Node/Neon.
@@ -58,11 +58,10 @@ route('GET','/api/upload-config',()=>({maxBytes:MAX_UPLOAD_BYTES,maxMB:MAX_UPLOA
 route('GET','/api/build',()=>({version:'16.0',androidScreenShareProtocol:3,uploadMaxBytes:MAX_UPLOAD_BYTES}));
 const tries=new Map();
 const testMail=()=>process.env.NODE_ENV==='test'&&!!process.env.MAIL_TEST_SINK;
-const emailReady=()=>testMail()||!!(process.env.RESEND_API_KEY&&process.env.MAIL_FROM);
+const emailReady=()=>testMail()||mailProviderReady();
 async function mail(to,subject,text){
  if(testMail()){fs.appendFileSync(process.env.MAIL_TEST_SINK,JSON.stringify({to,subject,text})+'\n',{mode:0o600});return true}
- if(!emailReady())return false;
- try{const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{'Authorization':'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({from:process.env.MAIL_FROM,to:[to],subject,text}),signal:AbortSignal.timeout(10000)});if(!r.ok)console.warn('MAIL_DELIVERY_FAILED status='+r.status);return r.ok}catch{console.warn('MAIL_DELIVERY_UNAVAILABLE');return false}
+ return sendMail(to,subject,text);
 }
 const recoveryReady=()=>emailReady()&&String(process.env.RESET_CODE_SECRET||'').length>=32;
 const codeHash=(uid,code)=>crypto.createHmac('sha256',process.env.RESET_CODE_SECRET).update(String(uid)+':'+code).digest('hex');

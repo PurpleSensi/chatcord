@@ -1,0 +1,84 @@
+/* Chatcord Orbit — adaptive, independently designed community workspace. */
+:root:not([data-theme=light]){
+ --bg0:#0b131b;--bg1:#111e29;--bg2:#172632;--bg3:#213442;--bg4:#2b4150;--ln:#2b404d;--tx:#f0f6f9;--mu:#a9bcc8;--gr:#60d0ab;--rd:#ef7886;
+}
+body{letter-spacing:.005em}
+#rail{border-right:1px solid var(--ln)}
+#rail .sv{border-radius:15px}
+#rail .sv.on{border-radius:15px;outline:2px solid var(--hi);outline-offset:2px}
+#mh,#sh{background:var(--bg1)}
+#mh{border-bottom:1px solid var(--ln)}
+#mh #social-open{color:var(--hi);background:color-mix(in srgb,var(--ac) 12%,var(--bg1));border:1px solid color-mix(in srgb,var(--ac) 45%,var(--ln))}
+#side .ch.on{border-radius:10px}
+#side .ch.on:before{border-radius:4px}
+#in{border-radius:14px;border:1px solid var(--ln)}
+#auth{background:radial-gradient(ellipse at 8% 20%,#1b5161 0,transparent 45%),radial-gradient(ellipse at 90% 90%,#153f43 0,transparent 45%),#0b1826}
+.auth-card{border:1px solid #354f5c!important;box-shadow:0 22px 80px #0005!important}
+#voice{background:radial-gradient(ellipse at 50% 24%,color-mix(in srgb,var(--ac) 11%,var(--bg0)),var(--bg0) 60%)}
+#voice #tiles .tile{border-radius:18px;border:1px solid var(--ln)}
+#voice #tiles .tile.video-active video{object-fit:contain!important;width:100%;height:100%}
+#voice #tiles .tile:fullscreen video{object-fit:contain!important}
+#voice .tile-tools button[data-volume-peer]{padding:6px;min-width:30px;height:30px}
+#voice .media-avatar{box-shadow:0 0 0 7px color-mix(in srgb,var(--hi) 12%,transparent)}
+#voice-panel{border:1px solid var(--ln);border-radius:12px;margin:6px 9px;background:var(--bg2)}
+#voice-panel button{border-radius:10px}
+.message-reactions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:7px 0 2px}
+.reaction-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;min-height:30px;background:var(--bg1);border:1px solid var(--ln);border-radius:9px;color:var(--tx);font-size:14px}
+.reaction-chip.chosen{border-color:var(--hi);background:color-mix(in srgb,var(--ac) 20%,var(--bg2))}
+.reaction-chip span{color:var(--mu);font-size:12px}
+.reaction-picker{display:flex;gap:8px;flex-wrap:wrap}
+.reaction-picker button{font-size:22px;min-width:44px;min-height:44px}
+.premium-mark{color:#e2b45d;font-size:12px;font-weight:750;white-space:nowrap;vertical-align:middle}
+.section-head{margin-bottom:20px}.section-head h2{margin-bottom:7px}
+.section-head p,.feature-grid p,.premium-hero p{color:var(--mu);line-height:1.5;margin:0}
+.inline-form{display:flex;align-items:center;gap:8px;min-width:0}
+#sb .inline-form input{min-width:0;flex:1;width:auto;margin:0}
+#sb .inline-form .btn{flex:none;margin:0;min-height:42px}
+.social-grid{display:grid;grid-template-columns:minmax(220px,.85fr) minmax(0,1.15fr);gap:14px;margin-top:20px}
+.social-list,.social-chat{padding:16px;border:1px solid var(--ln);background:var(--bg1);border-radius:16px;min-width:0}
+.social-list h3,.social-chat h3{margin:0 0 14px;font-size:16px}
+.social-list h3:not(:first-child){margin-top:22px}
+.contact-entry{padding:13px 0;border-bottom:1px solid var(--ln);display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;overflow-wrap:anywhere}
+.contact-name{display:flex;align-items:center;gap:10px;min-width:0}.contact-name .av{flex-shrink:0}
+.contact-name small{display:block;color:var(--mu);margin-top:4px}
+.contact-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+#sb .contact-entry .btn{font-size:12px;margin:0;padding:7px 9px;min-height:32px}
+.social-chat{display:flex;flex-direction:column;min-height:360px}
+#dm-log{background:var(--bg0);border-radius:10px;padding:12px;min-height:240px;max-height:44vh;overflow:auto;flex:1;margin-bottom:12px;overflow-wrap:anywhere}
+.dm-item{display:table;background:var(--bg2);border-radius:3px 12px 12px 12px;padding:10px 13px;margin-bottom:10px;max-width:100%}
+.dm-item.mine{margin-left:auto;border-radius:12px 3px 12px 12px;background:color-mix(in srgb,var(--ac) 22%,var(--bg2))}
+.dm-item small,.muted{color:var(--mu);font-size:12px}.dm-item p{margin:5px 0 0;white-space:pre-wrap}
+.premium-hero{padding:30px 24px;background:linear-gradient(130deg,color-mix(in srgb,#d5a94e 19%,var(--bg1)),var(--bg1));border:1px solid color-mix(in srgb,#d5a94e 45%,var(--ln));border-radius:20px}
+.plus-mark{color:#e2b45d;font-size:28px}
+.feature-grid,.admin-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0}
+.feature-grid article,.admin-summary article{padding:18px;border:1px solid var(--ln);background:var(--bg1);border-radius:13px}
+.feature-grid p{font-size:14px;margin-top:8px}
+.admin-summary strong{font-size:25px;color:var(--hi)}.admin-summary small{display:block;color:var(--mu);margin-top:6px}
+#sb .admin-users{width:100%;overflow-wrap:anywhere;table-layout:fixed;font-size:12px}
+#sb .admin-users button{white-space:normal}
+#sb blockquote{background:var(--bg0);border-left:3px solid var(--hi);margin:10px 0;padding:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+#sb .profile-intro{color:var(--mu)}
+#sb .account-info{border:1px solid var(--ln);border-radius:16px;background:var(--bg1);padding:18px}
+@media(max-width:1050px){.social-grid{grid-template-columns:minmax(0,1fr)}.social-chat{min-height:320px}}
+@media(max-width:700px){
+ #mh{gap:3px;padding-inline:8px}
+ #mh .ib{min-width:32px;width:32px;height:36px}
+ .social-list,.social-chat{padding:12px}
+ .feature-grid{grid-template-columns:1fr}
+ .admin-summary article{padding:12px}
+ #sb .inline-form .btn{padding-inline:11px}
+ #sb .admin-users{font-size:11px}
+ #sb .admin-users td,#sb .admin-users th{padding:5px 2px}
+ .m .act{flex-wrap:wrap;max-width:100%;gap:2px}
+}
+#settings-close{position:absolute;right:14px;top:12px;z-index:2;width:38px;height:38px;background:var(--bg3);border:1px solid var(--ln);border-radius:11px;font-size:24px;line-height:1;color:var(--tx)}
+#settings-close:hover{background:var(--bg4)}
+#sb{max-width:1100px}
+#sb .pc{background:var(--bg1)}
+#sb .pc .av{border-color:var(--bg1)}
+#sb .btn.g{background:var(--bg3)}
+@media(max-width:700px){
+ #set nav,.dev-mobile #set nav{margin-right:55px}
+ #settings-close{right:8px;top:10px}
+ #sb{padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}
+}

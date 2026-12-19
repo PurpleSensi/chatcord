@@ -1,0 +1,28 @@
+CHATCORD V18 — PUBLICAÇÃO E RECUPERAÇÃO DE SENHA
+
+Este pacote atualiza o servidor e a interface da versão 17. O app Android 17 e o app de PC carregam o site e podem continuar sendo usados. A transmissão de tela do Android não foi comprovada neste pacote.
+
+ANTES DE PUBLICAR
+1. Faça uma cópia de segurança do repositório e confirme que tem backup do banco de dados. Este pacote foi preparado com base nos arquivos v17 que estavam publicados. Se você alterou arquivos depois, compare antes de substituir.
+2. No GitHub, copie/substitua o arquivo server.js na RAIZ do repositório. Copie/substitua os três arquivos da pasta public dentro da pasta public do repositório. Não apague outras pastas nem o banco de dados.
+3. Confirme o commit e aguarde o Render terminar o deploy. As alterações de cadastro, perfil e aparência funcionarão mesmo antes de configurar o envio de e-mail. A recuperação mostrará que está indisponível até a configuração estar completa.
+
+COMO ATIVAR E-MAIL DE RECUPERAÇÃO
+1. Crie uma conta em https://resend.com/ e adicione um domínio que você possui (exemplo: seudominio.com). Copie os registros DNS que o Resend mostrar e crie-os no provedor DNS do domínio (por exemplo, Cloudflare). Use o painel do Resend para confirmar quando estiver verificado. O endereço onrender.com não é seu domínio para verificar.
+2. No Resend, crie uma chave de API para envio. Guarde essa chave com cuidado; não publique no GitHub nem envie em mensagens.
+3. No serviço Chatcord no Render, abra Environment e adicione as variáveis abaixo sem excluir nem modificar as existentes:
+   RESEND_API_KEY = sua chave de API do Resend
+   MAIL_FROM = Chatcord <contato@seudominio.com>   (substitua pelo seu domínio verificado)
+   RESET_CODE_SECRET = uma chave aleatória exclusiva com pelo menos 32 caracteres
+4. Para gerar RESET_CODE_SECRET no PowerShell do Windows, execute as linhas abaixo e copie a saída diretamente para o valor no Render:
+   $bytes = New-Object byte[] 32
+   $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+   $rng.GetBytes($bytes)
+   -join ($bytes | ForEach-Object { $_.ToString('x2') })
+   $rng.Dispose()
+Não compartilhe a saída nem publique a chave. Não troque a chave a cada deploy; trocá-la invalida códigos de recuperação pendentes.
+5. Salve as variáveis e aguarde a nova publicação. Teste a recuperação usando uma conta e um e-mail aos quais você tem acesso. Verifique também a pasta de spam. O Resend precisa autorizar o envio e as configurações DNS precisam estar corretas; sem isso, mensagens não serão entregues.
+
+A recuperação usa um código de 8 dígitos que expira em 10 minutos, limita tentativas, pode ser usado uma vez e encerra sessões antigas após a troca. O teste local simulou a caixa de e-mail; o envio real dependerá da configuração e de um teste com o seu domínio.
+
+O pacote usa áreas de conta, perfil e cadastro inspiradas nas imagens. Ele não inclui login por QR code, multifator, telefone, pagamentos, Nitro ou widgets da Discord.

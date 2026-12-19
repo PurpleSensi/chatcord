@@ -13,6 +13,7 @@ db.exec(`PRAGMA journal_mode=WAL;
 create table if not exists users(id integer primary key,email text unique,username text unique,display text,hash text,bio text default '',status text default '',presence text default 'online',avatar text default '',banner text default '',color text default '#8b5cff',admin int default 0,suspended int default 0,verified int default 0,hide_online int default 0,created int);
 create table if not exists sessions(token text primary key,uid int,exp int);
 create table if not exists tokens(token text primary key,uid int,kind text,exp int);
+create table if not exists password_resets(uid int primary key,digest text,exp bigint,attempts int);
 create table if not exists servers(id integer primary key,name text,icon text default '',banner text default '',descr text default '',owner int,created int);
 create table if not exists members(sid int,uid int,role text default 'member',primary key(sid,uid));
 create table if not exists bans(sid int,uid int,primary key(sid,uid));
@@ -55,16 +56,25 @@ const J=(res,c,o)=>{res.writeHead(c,{'content-type':'application/json'});res.end
 const body=r=>new Promise((res,rej)=>{const c=[];let n=0;const limit=r.url?.startsWith('/api/upload')?MAX_UPLOAD_BYTES:1024*1024;r.on('data',d=>{n+=d.length;if(n>limit){rej({c:413,m:`Arquivo muito grande: limite de ${MAX_UPLOAD_MB} MB`});r.destroy()}else c.push(d)});r.on('end',()=>res(Buffer.concat(c)));r.on('error',rej)});
 route('GET','/api/upload-config',()=>({maxBytes:MAX_UPLOAD_BYTES,maxMB:MAX_UPLOAD_MB,storage:process.env.DATABASE_URL?'postgres':'local',note:'Anexos sem limite exigem armazenamento de objetos e cotas de provedor.'}));
 route('GET','/api/build',()=>({version:'16.0',androidScreenShareProtocol:3,uploadMaxBytes:MAX_UPLOAD_BYTES}));
-const tries=new Map(),mail=(to,s,l)=>console.log(`[E-MAIL para ${to}] ${s}: ${l}`);
+const tries=new Map();
+const testMail=()=>process.env.NODE_ENV==='test'&&!!process.env.MAIL_TEST_SINK;
+const emailReady=()=>testMail()||!!(process.env.RESEND_API_KEY&&process.env.MAIL_FROM);
+async function mail(to,subject,text){
+ if(testMail()){fs.appendFileSync(process.env.MAIL_TEST_SINK,JSON.stringify({to,subject,text})+'\n',{mode:0o600});return true}
+ if(!emailReady())return false;
+ try{const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{'Authorization':'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({from:process.env.MAIL_FROM,to:[to],subject,text}),signal:AbortSignal.timeout(10000)});if(!r.ok)console.warn('MAIL_DELIVERY_FAILED status='+r.status);return r.ok}catch{console.warn('MAIL_DELIVERY_UNAVAILABLE');return false}
+}
+const recoveryReady=()=>emailReady()&&String(process.env.RESET_CODE_SECRET||'').length>=32;
+const codeHash=(uid,code)=>crypto.createHmac('sha256',process.env.RESET_CODE_SECRET).update(String(uid)+':'+code).digest('hex');
 // ---- auth
-route('POST','/api/register',({b,res})=>{const {email='',username='',password=''}=b;
+route('POST','/api/register',({b,res})=>{const email=String(b.email||'').trim(),username=String(b.username||'').trim(),password=String(b.password||'');
  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))ERR('E-mail inválido');
- if(!/^[a-z0-9_.]{3,20}$/i.test(username))ERR('Usuário: 3 a 20 letras, números, _ ou .');
- if(password.length<8)ERR('A senha precisa ter 8 caracteres ou mais');
+ if(!/^[a-z0-9_.]{2,32}$/i.test(username))ERR('Usuário: 2 a 32 letras, números, pontos ou sublinhados.');
+ if(password.length<8||password.length>256)ERR('A senha precisa ter entre 8 e 256 caracteres.');
  if(one('select 1 from users where email=? or username=?',email.toLowerCase(),username.toLowerCase()))ERR('E-mail ou usuário já cadastrado');
  const first=!process.env.DATABASE_URL&&!one('select 1 from users');
- const id=run('insert into users(email,username,display,hash,admin,created) values(?,?,?,?,?,?)',email.toLowerCase(),username.toLowerCase(),username,hashPw(password),first?1:0,now()).lastInsertRowid;
- mail(email,'Confirme seu e-mail',`${BASE}/api/verify?token=${tok('verify',id,2592e5)}`);session(res,id,false);return{ok:true}});
+ const id=run('insert into users(email,username,display,hash,admin,created) values(?,?,?,?,?,?)',email.toLowerCase(),username.toLowerCase(),String(b.display||username).trim().slice(0,32)||username,hashPw(password),first?1:0,now()).lastInsertRowid;
+ if(emailReady())void mail(email,'Confirme seu e-mail',`${BASE}/api/verify?token=${tok('verify',id,2592e5)}`);session(res,id,false);return{ok:true}});
 route('GET','/api/verify',({url,res})=>{const t=one("select * from tokens where token=? and kind='verify' and exp>?",url.searchParams.get('token'),now());
  if(t){run('update users set verified=1 where id=?',t.uid);run('delete from tokens where token=?',t.token)}res.writeHead(302,{location:'/?verified='+(t?1:0)});res.end()});
 route('POST','/api/login',({b,res,req})=>{const ip=IP(req),rec=(tries.get(ip)||[]).filter(x=>x>now()-6e5);
@@ -73,19 +83,54 @@ route('POST','/api/login',({b,res,req})=>{const ip=IP(req),rec=(tries.get(ip)||[
  if(!u||!check(String(b.password||''),u.hash)){rec.push(now());tries.set(ip,rec);ERR('E-mail ou senha incorretos',401)}
  if(u.suspended)ERR('Conta suspensa',403);session(res,u.id,!!b.remember);return{ok:true}});
 route('POST','/api/logout',({req,res})=>{run('delete from sessions where token=?',cookies(req).s||'');res.setHeader('set-cookie','s=; Max-Age=0; Path=/');return{ok:true}});
-route('POST','/api/forgot',({b})=>{const u=one('select * from users where email=?',String(b.email||'').toLowerCase());
- if(u)mail(u.email,'Redefinir senha',`${BASE}/?reset=${tok('reset',u.id,36e5)}`);return{ok:true}});
-route('POST','/api/reset',({b})=>{const t=one("select * from tokens where token=? and kind='reset' and exp>?",String(b.token||''),now());
- if(!t)ERR('Link inválido ou expirado');if(String(b.password||'').length<8)ERR('A senha precisa ter 8 caracteres ou mais');
- run('update users set hash=? where id=?',hashPw(b.password),t.uid);run('delete from tokens where token=?',t.token);run('delete from sessions where uid=?',t.uid);return{ok:true}});
+route('POST','/api/forgot',async({b,req})=>{
+ if(!recoveryReady())ERR('A recuperação por e-mail ainda não foi configurada pelo administrador.',503);
+ const email=String(b.email||'').trim().toLowerCase().slice(0,254);
+ rate(IP(req),'recovery-request-ip',80,15*60e3);rate(email,'recovery-request-account',3,15*60e3);
+ const u=one('select * from users where email=?',email);
+ if(u){
+  const code=String(crypto.randomInt(0,100000000)).padStart(8,'0'),digest=codeHash(u.id,code);
+  run('delete from password_resets where uid=?',u.id);
+  run('insert into password_resets(uid,digest,exp,attempts) values(?,?,?,?)',u.id,digest,now()+10*60e3,0);
+  const sent=await mail(u.email,'Código para recuperar sua senha Chatcord',`Seu código é ${code}. Ele expira em 10 minutos. Se você não solicitou, ignore este e-mail.`);
+  if(!sent)run('delete from password_resets where uid=? and digest=?',u.id,digest);
+ }
+ return {ok:true};
+});
+route('POST','/api/reset',({b,req})=>{
+ if(!recoveryReady())ERR('A recuperação por e-mail ainda não foi configurada pelo administrador.',503);
+ const email=String(b.email||'').trim().toLowerCase().slice(0,254),code=String(b.code||'').trim(),password=String(b.password||'');
+ rate(IP(req),'recovery-attempt-ip',100,15*60e3);rate(email,'recovery-attempt-account',8,15*60e3);
+ if(password.length<8||password.length>256)ERR('A senha precisa ter entre 8 e 256 caracteres.');
+ const u=one('select * from users where email=?',email);
+ if(!u||!/^\d{8}$/.test(code))ERR('Código inválido ou expirado.');
+ const n=run('update password_resets set attempts=attempts+1 where uid=? and exp>? and attempts<5',u.id,now());
+ if(!n.changes)ERR('Código inválido ou expirado.');
+ const row=one('select digest from password_resets where uid=?',u.id),digest=codeHash(u.id,code);
+ if(!row||!crypto.timingSafeEqual(Buffer.from(row.digest,'hex'),Buffer.from(digest,'hex')))ERR('Código inválido ou expirado.');
+ const used=run('delete from password_resets where uid=? and digest=? and exp>?',u.id,digest,now());
+ if(!used.changes)ERR('Código inválido ou expirado.');
+ run('update users set hash=? where id=?',hashPw(password),u.id);
+ run('delete from sessions where uid=?',u.id);
+ for(const w of socks.values())if(w.u?.id===u.id)w.close(4001,'Sessão encerrada');
+ return{ok:true};
+});
 // ---- perfil
 route('GET','/api/me',({u})=>meOf(need(u)));
 route('PATCH','/api/me',({u,b})=>{need(u);const F={display:s=>String(s).trim().slice(0,32)||u.username,bio:s=>String(s).slice(0,300),status:s=>String(s).slice(0,80),presence:s=>['online','away','busy'].includes(s)?s:'online',color:s=>/^#[0-9a-f]{6}$/i.test(s)?s:'#8b5cff',avatar:img,banner:img,hide_online:s=>s?1:0,theme:s=>JSON.stringify(cleanTheme(s))};
  for(const k in b)if(F[k])run(`update users set ${k}=? where id=?`,F[k](b[k]),u.id);return meOf(one('select * from users where id=?',u.id))});
+route('POST','/api/me/username',({u,b,req})=>{
+ need(u);rate(u.id,'username-change',5,3600e3);
+ if(!check(String(b.password||''),u.hash))ERR('Senha atual incorreta.');
+ const name=String(b.username||'').trim().toLowerCase();
+ if(!/^[a-z0-9_.]{2,32}$/.test(name))ERR('Usuário: 2 a 32 letras, números, pontos ou sublinhados.');
+ if(one('select id from users where username=? and id<>?',name,u.id))ERR('Nome de usuário já está em uso.');
+ run('update users set username=? where id=?',name,u.id);return meOf(one('select * from users where id=?',u.id));
+});
 route('POST','/api/me/password',({u,b})=>{need(u);if(!check(String(b.old||''),u.hash))ERR('Senha atual incorreta');if(String(b.password||'').length<8)ERR('A nova senha precisa ter 8 caracteres ou mais');run('update users set hash=? where id=?',hashPw(b.password),u.id);return{ok:true}});
 route('POST','/api/me/delete',({u,b,res})=>{need(u);if(!check(String(b.password||''),u.hash))ERR('Senha incorreta');
  for(const s of q('select id from servers where owner=?',u.id))delSrv(s.id);
- for(const t of ['members','bans','sessions','tokens'])run(`delete from ${t} where uid=?`,u.id);run('delete from users where id=?',u.id);res.setHeader('set-cookie','s=; Max-Age=0; Path=/');return{ok:true}});
+ for(const t of ['members','bans','sessions','tokens','password_resets'])run(`delete from ${t} where uid=?`,u.id);run('delete from users where id=?',u.id);res.setHeader('set-cookie','s=; Max-Age=0; Path=/');return{ok:true}});
 route('GET','/api/users/:id',({u,p})=>{need(u);return pub(one('select * from users where id=?',+p.id))||ERR('Não encontrado',404)});
 const MAG=[['png',[0x89,0x50,0x4e,0x47]],['jpg',[0xff,0xd8,0xff]],['gif',[0x47,0x49,0x46,0x38]]],FILES=['pdf','txt','zip','docx','xlsx','pptx','mp3','wav','mp4','webm','csv'];
 route('POST','/api/upload',({u,req,raw})=>{need(u);rate(u.id,'up',20,6e4);if(!raw.length||raw.length>MAX_UPLOAD_BYTES)ERR(`Arquivo vazio ou maior que ${MAX_UPLOAD_MB} MB`);

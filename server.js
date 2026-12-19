@@ -22,7 +22,7 @@ create table if not exists invites(code text primary key,sid int);
 create table if not exists reports(id integer primary key,uid int,target text,reason text,created int);
 create table if not exists upload_meta(id text primary key,filename text,mime text,bytes int,created bigint);
 create table if not exists upload_parts(id text,seq int,data text,primary key(id,seq));`);
-for(const x of ["alter table users add column theme text default '{}'","alter table messages add column reply int default 0","alter table messages add column edited int default 0","alter table messages add column fname text default ''"])try{db.exec(x)}catch{}
+for(const x of ["alter table messages add column pinned int default 0","alter table users add column theme text default '{}'","alter table messages add column reply int default 0","alter table messages add column edited int default 0","alter table messages add column fname text default ''"])try{db.exec(x)}catch{}
 const RL=new Map(),IP=r=>process.env.TRUST_PROXY?String(r.headers['x-forwarded-for']||'').split(',')[0].trim():r.socket.remoteAddress;
 function rate(k,b,max,ms){const id=b+k,a=(RL.get(id)||[]).filter(t=>t>Date.now()-ms);if(a.length>=max)throw {c:429,m:'Muitas requisições. Aguarde um instante.'};a.push(Date.now());RL.set(id,a)}
 const ok=(k,b,m,ms)=>{try{rate(k,b,m,ms);return true}catch{return false}};
@@ -54,7 +54,7 @@ const R=[],route=(m,p,f)=>R.push([m,new RegExp('^'+p.replace(/:(\w+)/g,'(?<$1>[^
 const J=(res,c,o)=>{res.writeHead(c,{'content-type':'application/json'});res.end(JSON.stringify(o))};
 const body=r=>new Promise((res,rej)=>{const c=[];let n=0;const limit=r.url?.startsWith('/api/upload')?MAX_UPLOAD_BYTES:1024*1024;r.on('data',d=>{n+=d.length;if(n>limit){rej({c:413,m:`Arquivo muito grande: limite de ${MAX_UPLOAD_MB} MB`});r.destroy()}else c.push(d)});r.on('end',()=>res(Buffer.concat(c)));r.on('error',rej)});
 route('GET','/api/upload-config',()=>({maxBytes:MAX_UPLOAD_BYTES,maxMB:MAX_UPLOAD_MB,storage:process.env.DATABASE_URL?'postgres':'local',note:'Anexos sem limite exigem armazenamento de objetos e cotas de provedor.'}));
-route('GET','/api/build',()=>({version:'15.0',androidScreenShareProtocol:2,uploadMaxBytes:MAX_UPLOAD_BYTES}));
+route('GET','/api/build',()=>({version:'16.0',androidScreenShareProtocol:3,uploadMaxBytes:MAX_UPLOAD_BYTES}));
 const tries=new Map(),mail=(to,s,l)=>console.log(`[E-MAIL para ${to}] ${s}: ${l}`);
 // ---- auth
 route('POST','/api/register',({b,res})=>{const {email='',username='',password=''}=b;
@@ -102,7 +102,7 @@ route('POST','/api/upload',({u,req,raw})=>{need(u);rate(u.id,'up',20,6e4);if(!ra
  }else fs.writeFileSync(path.join(UP,n),raw);
  return{url:'/uploads/'+n,name,img:isImg}});
 // ---- servidores
-const delSrv=id=>{for(const t of ['members','bans','channels','invites'])run(`delete from ${t} where sid=?`,id);run('delete from messages where cid not in (select id from channels)');run('delete from servers where id=?',id)};
+const delSrv=id=>{endVoice(w=>w.vsid===id);for(const t of ['members','bans','channels','invites'])run(`delete from ${t} where sid=?`,id);run('delete from messages where cid not in (select id from channels)');run('delete from servers where id=?',id)};
 route('GET','/api/servers',({u})=>q('select sid from members where uid=?',need(u).id).map(r=>({...srv(r.sid),role:roleOf(u.id,r.sid)})));
 route('POST','/api/servers',({u,b})=>{need(u);const n=String(b.name||'').trim().slice(0,40);if(!n)ERR('Dê um nome ao servidor');
  const id=run('insert into servers(name,icon,banner,descr,owner,created) values(?,?,?,?,?,?)',n,img(b.icon),img(b.banner),String(b.descr||'').slice(0,200),u.id,now()).lastInsertRowid;
@@ -114,7 +114,7 @@ route('POST','/api/servers/:id/transfer',({u,p,b})=>{need(u);can(u.id,+p.id,'del
  run("update members set role='admin' where sid=? and uid=?",+p.id,u.id);run("update members set role='owner' where sid=? and uid=?",+p.id,+b.uid);run('update servers set owner=? where id=?',+b.uid,+p.id);push(+p.id,{t:'refresh'});return{ok:true}});
 route('POST','/api/servers/:id/channels',({u,p,b})=>{need(u);can(u.id,+p.id,'channels');const n=String(b.name||'').trim().toLowerCase().replace(/\s+/g,'-').slice(0,30);if(!n)ERR('Dê um nome ao canal');
  run('insert into channels(sid,name,type,cat) values(?,?,?,?)',+p.id,n,b.type==='voice'?'voice':'text',String(b.cat||'Geral').slice(0,30));push(+p.id,{t:'refresh'});return{ok:true}});
-route('DELETE','/api/channels/:id',({u,p})=>{need(u);const c=chan(p.id);can(u.id,c.sid,'channels');run('delete from messages where cid=?',c.id);run('delete from channels where id=?',c.id);push(c.sid,{t:'refresh'});return{ok:true}});
+route('DELETE','/api/channels/:id',({u,p})=>{need(u);const c=chan(p.id);can(u.id,c.sid,'channels');endVoice(w=>w.vc===c.id);run('delete from messages where cid=?',c.id);run('delete from channels where id=?',c.id);push(c.sid,{t:'refresh'});return{ok:true}});
 route('POST','/api/servers/:id/invite',({u,p})=>{need(u);can(u.id,+p.id,'invite');const c=crypto.randomBytes(4).toString('hex');run('insert into invites values(?,?)',c,+p.id);return{code:c,url:new URL('/invite/'+c,BASE).toString()}});
 route('POST','/api/join/:code',({u,p})=>{need(u);const i=one('select * from invites where code=?',p.code)||ERR('Convite inválido',404);
  if(one('select 1 from bans where sid=? and uid=?',i.sid,u.id))ERR('Você foi banido deste servidor',403);run("insert or ignore into members values(?,?,'member')",i.sid,u.id);push(i.sid,{t:'refresh'});return{...srv(i.sid),role:roleOf(u.id,i.sid)}});
@@ -125,10 +125,23 @@ route('POST','/api/servers/:sid/members/:uid/:act',({u,p,b})=>{need(u);const sid
  if(p.act==='kick'){can(u.id,sid,'kick');run('delete from members where sid=? and uid=?',sid,t)}
  else if(p.act==='ban'){can(u.id,sid,'ban');run('delete from members where sid=? and uid=?',sid,t);run('insert or ignore into bans values(?,?)',sid,t)}
  else if(p.act==='role'){can(u.id,sid,'role');if(!['admin','mod','member'].includes(b.role))ERR('Cargo inválido');run('update members set role=? where sid=? and uid=?',b.role,sid,t)}
- else ERR('Ação inválida');push(sid,{t:'refresh'});return{ok:true}});
+ else ERR('Ação inválida');if(['kick','ban'].includes(p.act))endVoice(w=>w.vsid===sid&&w.u.id===t);push(sid,{t:'refresh'});return{ok:true}});
 // ---- mensagens
-const MSG='select m.id,m.cid,m.text,m.att,m.fname,m.reply,m.edited,m.created,u.id uid,u.display,u.username,u.avatar,u.color,r.text rtext,ru.display rname from messages m join users u on u.id=m.uid left join messages r on r.id=m.reply left join users ru on ru.id=r.uid';
+const MSG='select m.id,m.cid,m.text,m.att,m.fname,m.reply,m.edited,m.pinned,m.created,u.id uid,u.display,u.username,u.avatar,u.color,r.text rtext,ru.display rname from messages m join users u on u.id=m.uid left join messages r on r.id=m.reply left join users ru on ru.id=r.uid';
 route('GET','/api/channels/:id/messages',({u,p})=>{need(u);const c=chan(p.id);if(!roleOf(u.id,c.sid))ERR('Sem acesso',403);return q(MSG+' where m.cid=? order by m.id desc limit 100',c.id).reverse()});
+route('GET','/api/channels/:id/pins',({u,p})=>{
+ need(u);const c=chan(p.id);if(!roleOf(u.id,c.sid))ERR('Sem acesso',403);
+ return q(MSG+' where m.cid=? and m.pinned=1 order by m.id desc limit 50',c.id);
+});
+route('PATCH','/api/messages/:id/pin',({u,p,b})=>{
+ need(u);rate(u.id,'pin',15,60000);
+ const msg=one('select m.id,m.cid,m.pinned,c.sid from messages m join channels c on c.id=m.cid where m.id=?',+p.id)||ERR('Mensagem não encontrada',404);
+ can(u.id,msg.sid,'delete_msg');
+ const pin=b.pinned===true?1:0;
+ if(pin&&!msg.pinned&&one('select count(*) as n from messages where cid=? and pinned=1',msg.cid).n>=50)ERR('Até 50 mensagens fixadas por canal.');
+ run('update messages set pinned=? where id=?',pin,msg.id);
+ push(msg.sid,{t:'pin',id:msg.id,cid:msg.cid,pinned:pin});return {ok:true};
+});
 route('DELETE','/api/messages/:id',({u,p})=>{need(u);const m=one('select m.*,c.sid from messages m join channels c on c.id=m.cid where m.id=?',+p.id)||ERR('Não encontrada',404);
  if(m.uid!==u.id)can(u.id,m.sid,'delete_msg');run('delete from messages where id=?',m.id);push(m.sid,{t:'del',id:m.id,cid:m.cid});return{ok:true}});
 route('POST','/api/report',({u,b})=>{need(u);run('insert into reports(uid,target,reason,created) values(?,?,?,?)',u.id,String(b.target||'').slice(0,100),String(b.reason||'').slice(0,500),now());return{ok:true}});
@@ -141,7 +154,7 @@ route('GET','/api/admin/servers',({u})=>{adm(u);return q('select s.id,s.name,s.c
 route('DELETE','/api/admin/servers/:id',({u,p})=>{adm(u);push(+p.id,{t:'refresh'});delSrv(+p.id);return{ok:true}});
 route('GET','/api/admin/reports',({u})=>{adm(u);return q('select r.*,u.username from reports r left join users u on u.id=r.uid order by r.id desc limit 200')});
 route('GET','/api/health',()=>({ok:true,service:'chatcord',database:process.env.DATABASE_URL?'postgres':'sqlite'}));
-function saveMessage(uid,m){rate(uid,'msg',8,1e4);const c=chan(m.cid);if(!roleOf(uid,c.sid))ERR('Sem acesso ao canal',403);if(c.type!=='text')ERR('Canal não aceita mensagens',400);
+function saveMessage(uid,m){rate(uid,'msg',8,1e4);const c=chan(m.cid);if(!roleOf(uid,c.sid))ERR('Sem acesso ao canal',403);if(!['text','voice'].includes(c.type))ERR('Canal não aceita mensagens',400);
  const text=String(m.text||'').slice(0,2000).trim(),att=img(m.att),fname=att?String(m.fname||'').replace(/[^\w.\- ]/g,'_').slice(0,80):'';
  if(att&&process.env.DATABASE_URL&&!one('select id from upload_meta where id=?',att.slice('/uploads/'.length)))ERR('Anexo não encontrado',404);
  if(!text&&!att)ERR('Escreva uma mensagem',400);
@@ -191,9 +204,24 @@ function serve(req,res,p){
  if(isUpload&&process.env.DATABASE_URL){
   const id=relative; if(!/^[a-f0-9]{24}\.[a-z0-9]{2,6}$/.test(id)){res.writeHead(404);return res.end('404')}
   const meta=one('select * from upload_meta where id=?',id);if(!meta){res.writeHead(404);return res.end('404')}
-  const parts=q('select data from upload_parts where id=? order by seq',id);
+  const parts=()=>q('select data,seq from upload_parts where id=? and seq>=? order by seq limit 8',id,offset);let offset=0;
   const h={'content-type':meta.mime,'x-content-type-options':'nosniff','cache-control':'private, max-age=86400','content-disposition':/^image\//.test(meta.mime)?'inline':'attachment; filename="'+String(meta.filename||'arquivo').replace(/["\\\r\n]/g,'_')+'"'};
-  res.writeHead(200,h);for(const part of parts)res.write(Buffer.from(part.data,'base64'));return res.end();
+  res.writeHead(200,{...h,'content-length':meta.bytes});
+  let bytes=0;
+  function next(){
+   if(res.destroyed)return;
+   try{
+    const batch=parts();if(!batch.length)return res.destroy();
+    for(const part of batch){
+     const chunk=Buffer.from(part.data,'base64');bytes+=chunk.length;offset=part.seq+1;
+     const ok=res.write(chunk);
+     if(bytes>=meta.bytes)return res.end();
+     if(!ok){res.once('drain',next);return}
+    }
+    setImmediate(next);
+   }catch{res.destroy()}
+  }
+  return next();
  }
  const base=isUpload?UP:path.join(ROOT,'public');
  const f=path.resolve(base,relative);
@@ -203,7 +231,7 @@ function serve(req,res,p){
  if(!up&&/gzip/.test(req.headers['accept-encoding']||'')&&['.html','.js','.css','.svg'].includes(e)){const k=f+fs.statSync(f).mtimeMs;if(!gz.has(k))gz.set(k,zlib.gzipSync(fs.readFileSync(f)));h['content-encoding']='gzip';res.writeHead(200,h);return res.end(gz.get(k))}
  res.writeHead(200,h);fs.createReadStream(f).pipe(res)}
 const server=http.createServer(async(req,res)=>{const url=new URL(req.url,'http://x');
- if(!url.pathname.startsWith('/api/'))return serve(req,res,decodeURIComponent(url.pathname));
+ if(!url.pathname.startsWith('/api/')){try{return serve(req,res,decodeURIComponent(url.pathname))}catch{if(!res.headersSent)res.writeHead(400);return res.end()}}
  try{rate(IP(req),'api',400,6e4);for(const [m,re,f] of R){if(m!==req.method)continue;const g=re.exec(url.pathname);if(!g)continue;
   if(m!=='GET'&&req.headers.origin&&new URL(req.headers.origin).host!==req.headers.host)ERR('Origem inválida',403);
   const raw=await body(req);let b={};if(url.pathname!=='/api/upload'&&raw.length)try{b=JSON.parse(raw)}catch{ERR('JSON inválido')}
@@ -212,22 +240,80 @@ const server=http.createServer(async(req,res)=>{const url=new URL(req.url,'http:
 // ---- WebSocket (mensagens em tempo real e sinalização WebRTC)
 const wss=new WebSocketServer({noServer:true,maxPayload:64*1024}),socks=new Map();
 const send=(ws,o)=>ws.readyState===1&&ws.send(JSON.stringify(o));
-function push(sid,o){const ids=new Set(q('select uid from members where sid=?',sid).map(r=>r.uid));for(const w of socks.values())if(ids.has(w.u.id))send(w,o)}
+function push(sid,o){const ids=new Set(q('select uid from members where sid=?',sid).map(r=>r.uid));for(const w of socks.values())if(!w.screenOnly&&ids.has(w.u.id))send(w,o)}
 const pres=uid=>{for(const r of q('select sid from members where uid=?',uid))push(r.sid,{t:'pres'})};
-const occOf=sid=>{const o={};for(const w of socks.values())if(w.vc&&w.vsid===sid)(o[w.vc]??=[]).push({uid:w.u.id,name:w.u.display});return o};
+// A screen transport is a child of a particular signed-in voice connection.
+const summary=w=>({id:w.id,name:w.u.display,uid:w.u.id,screenOnly:!!w.screenOnly});
+const pair=(a,b)=>a!==b && a.vc && b.vc===a.vc && b.vsid===a.vsid &&
+ !(a.screenOnly && b.screenOnly) && !((a.screenOnly||b.screenOnly) && a.u.id===b.u.id);
+function occOf(sid){
+ const rooms={};
+ for(const w of socks.values()){
+  if(!w.vc || w.vsid!==sid || w.screenOnly)continue;
+  const room=rooms[w.vc]??=[];
+  const item=room.find(o=>o.uid===w.u.id);
+  if(item){item.hand ||= w.flags.hand;item.screen ||= !!w.child||w.flags.screen;item.cam ||= w.flags.cam;item.muted &&= w.flags.muted;item.deaf &&= w.flags.deaf}
+  else room.push({uid:w.u.id,name:w.u.display,...w.flags,screen:!!w.child||w.flags.screen});
+ }
+ return rooms;
+}
 const vstate=sid=>{if(sid)push(sid,{t:'vstate',sid,occ:occOf(sid)})};
-const leaveV=ws=>{if(ws.vc){const sid=ws.vsid;for(const w of socks.values())if(w!==ws&&w.vc===ws.vc)send(w,{t:'vleave',id:ws.id});ws.vc=0;ws.vsid=0;vstate(sid)}};
+function leaveV(ws){
+ if(!ws.vc)return;
+ const sid=ws.vsid;
+ if(ws.child){const child=ws.child;send(child,{t:'vend',m:'Chamada encerrada.'});leaveV(child);child.close(1000,'End')}
+ if(ws.parent?.child===ws)ws.parent.child=null;
+ for(const w of socks.values())if(pair(ws,w))send(w,{t:'vleave',id:ws.id,cid:ws.vc});
+ ws.vc=0;ws.vsid=0;ws.parent=null;ws.screenOnly=false;ws.flags={};
+ vstate(sid);
+}
+function endVoice(predicate){
+ for(const w of socks.values())if(w.vc && predicate(w)){send(w,{t:'vend',m:'Acesso à sala encerrado.'});leaveV(w)}
+}
+function joinVoice(ws,m){
+ const c=chan(m.cid);
+ if(!roleOf(ws.u.id,c.sid)||c.type!=='voice')ERR('Sala indisponível',403);
+ const screenOnly=m.screenOnly===true;
+ rate(ws.u.id,screenOnly?'screen':'vj',15,60000);
+ const parent=screenOnly?socks.get(m.parent):null;
+ if(screenOnly&&(!parent||parent===ws||parent.u.id!==ws.u.id||parent.vc!==c.id||
+    parent.vsid!==c.sid||parent.screenOnly||parent.child||parent.readyState!==1))ERR('Volte à sala de voz e tente novamente.',403);
+ leaveV(ws);
+ ws.vc=c.id;ws.vsid=c.sid;ws.screenOnly=screenOnly;ws.parent=parent;
+ ws.flags={hand:0,muted:false,deaf:false,cam:false,screen:false};
+ if(parent)parent.child=ws;
+ const peers=[];
+ for(const w of socks.values())if(pair(w,ws)){
+  peers.push(summary(w));
+  send(w,{t:'vpeer',...summary(ws),cid:c.id});
+ }
+ send(ws,{t:'peers',peers,cid:c.id});
+ vstate(c.sid);
+}
+setInterval(()=>{
+ for(const w of socks.values()){
+  if(w.alive===false){w.terminate();continue}
+  w.alive=false;w.ping();
+ }
+},30000).unref();
 server.on('upgrade',(req,sock,head)=>{const u=auth(req);if(!u||new URL(req.url,'http://x').pathname!=='/ws'||(req.headers.origin&&req.headers.origin!==BASE&&new URL(req.headers.origin).host!==req.headers.host)){sock.destroy();return}
- wss.handleUpgrade(req,sock,head,ws=>{ws.u=u;ws.id=crypto.randomBytes(6).toString('hex');socks.set(ws.id,ws);send(ws,{t:'hello',id:ws.id});pres(u.id);
+ wss.handleUpgrade(req,sock,head,ws=>{ws.u=u;ws.alive=true;ws.on('pong',()=>ws.alive=true);ws.id=crypto.randomBytes(6).toString('hex');socks.set(ws.id,ws);send(ws,{t:'hello',id:ws.id});pres(u.id);
   ws.on('message',d=>{try{onMsg(ws,JSON.parse(d))}catch(e){if(e&&e.m)send(ws,{t:'err',m:e.m})}});ws.on('close',()=>{leaveV(ws);socks.delete(ws.id);pres(ws.u.id)})})});
 function onMsg(ws,m){const uid=ws.u.id;
  if(m.t==='msg'){saveMessage(uid,m)}
  else if(m.t==='edit'){rate(uid,'edit',10,1e4);const g=one('select m.*,c.sid from messages m join channels c on c.id=m.cid where m.id=?',+m.id),text=String(m.text||'').slice(0,2000).trim();
   if(!g||g.uid!==uid||!text||!roleOf(uid,g.sid))return;run('update messages set text=?,edited=1 where id=?',text,g.id);push(g.sid,{t:'edit',id:g.id,cid:g.cid,text})}
  else if(m.t==='typing'){const c=chan(m.cid);if(!roleOf(uid,c.sid)||!ok(uid,'typ',3,5e3))return;for(const w of socks.values())if(w!==ws&&roleOf(w.u.id,c.sid))send(w,{t:'typing',cid:c.id,uid,name:ws.u.display})}
- else if(m.t==='vjoin'){const c=chan(m.cid);if(!roleOf(uid,c.sid)||c.type!=='voice')return;rate(uid,'vj',10,6e4);leaveV(ws);ws.vc=c.id;ws.vsid=c.sid;const peers=[];
-  for(const w of socks.values())if(w!==ws&&w.vc===c.id){peers.push({id:w.id,name:w.u.display,uid:w.u.id});send(w,{t:'vpeer',id:ws.id,name:ws.u.display,uid:ws.u.id,cid:c.id})}send(ws,{t:'peers',peers,cid:c.id});vstate(c.sid)}
+ else if(m.t==='vjoin'){try{joinVoice(ws,m)}catch(e){send(ws,{t:'vend',m:e.m||'Não foi possível entrar.'})}}
+ else if(m.t==='vflags'&&ws.vc&&!ws.screenOnly&&ok(uid,'flags',30,10000)){
+  const flags={hand:m.hand?(ws.flags.hand||Date.now()):0,muted:!!m.muted,deaf:!!m.deaf,cam:!!m.cam,screen:!!m.screen};
+  if(JSON.stringify(ws.flags)!==JSON.stringify(flags)){ws.flags=flags;vstate(ws.vsid)}
+ }
+ else if(m.t==='react'&&ws.vc&&!ws.screenOnly&&['👏','🔥','💜','👍','😂','🎉'].includes(m.emoji)&&ok(uid,'react',5,8000)){
+  for(const peer of socks.values())if(!peer.screenOnly&&peer.vc===ws.vc)
+   send(peer,{t:'react',cid:ws.vc,name:ws.u.display,emoji:m.emoji});
+ }
  else if(m.t==='vleave')leaveV(ws);
  else if(m.t==='vmute'){const w=socks.get(m.to);if(w&&w.vc&&w.vc===ws.vc&&RANK[roleOf(uid,ws.vsid)]>=1&&RANK[roleOf(uid,ws.vsid)]>RANK[roleOf(w.u.id,ws.vsid)])send(w,{t:'forcemute',by:ws.u.display})}
- else if(m.t==='sig'){const w=socks.get(m.to);if(!ws.vc||!w||!w.vc||w.vc!==ws.vc||w.vsid!==ws.vsid)return;const dat=m.data;if(!dat||typeof dat!=='object'||JSON.stringify(dat).length>32000)return;send(w,{t:'sig',from:ws.id,name:ws.u.display,uid,data:dat})}}
+ else if(m.t==='sig'){const w=socks.get(m.to);if(!w||!pair(ws,w))return;const dat=m.data;if(!dat||typeof dat!=='object'||JSON.stringify(dat).length>32000)return;send(w,{t:'sig',from:ws.id,name:ws.u.display,uid,cid:ws.vc,screenOnly:!!ws.screenOnly,data:dat})}}
 server.listen(PORT,()=>console.log(`Chatcord rodando em ${BASE}\nA primeira conta cadastrada vira administradora da plataforma.`));

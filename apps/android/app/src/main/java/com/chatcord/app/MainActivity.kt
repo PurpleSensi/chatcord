@@ -11,7 +11,7 @@ import android.content.pm.PackageManager
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
-import android.os.Bundle
+import android.os.*
 import android.view.View
 import android.webkit.*
 import android.widget.FrameLayout
@@ -34,46 +34,30 @@ class MainActivity : Activity() {
     private val notificationCode = 304
     private var requestedChannel = -1
 
-    // Use a raw string: evaluateJavascript runs in the same JS context as the
-    // page, so it can access global lexical variables (V, CAP, ctl).
-    private val LEGACY_NATIVE_BRIDGE = """
-        (function(){
-          if (window.__chatcordNativeLegacy || typeof nativeBridge === 'function') return;
-          if (!window.ChatcordNative || typeof window.ChatcordNative.postMessage !== 'function') return;
-          window.__chatcordNativeLegacy = true;
-          window.__chatcordNativeSharing = false;
-          try { if (typeof CAP !== 'undefined') CAP.screen = true; if (typeof V !== 'undefined' && V) ctl(); } catch(e) {}
-          document.addEventListener('click', function(e){
-            var btn = e.target.closest && e.target.closest('#vs, #vl');
-            if (!btn) return;
-            if (btn.id === 'vl') {
-              window.ChatcordNative.postMessage(JSON.stringify({type:'share-stop'}));
-              return;
-            }
-            e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
-            var channel = -1;
-            try { if (typeof V !== 'undefined' && V) channel = Number(V.cid) || -1; } catch(err) {}
-            if (channel <= 0) { if(typeof toast==='function')toast('Entre primeiro em uma sala de voz.');return; }
-            window.ChatcordNative.postMessage(JSON.stringify({type:window.__chatcordNativeSharing?'share-stop':'share-start',channel:channel}));
-          }, true);
-          window.addEventListener('chatcord-native-screen', function(e){
-            var state=e.detail||{};
-            window.__chatcordNativeSharing=!!state.sharing;
-            if (state.message && typeof toast==='function')toast(String(state.message));
-            try { if(typeof V!=='undefined' && V)ctl(); }catch(err){}
-            var btn=document.getElementById('vs');
-            if(btn){var span=btn.querySelector('span');if(span)span.textContent=window.__chatcordNativeSharing?'Parar tela':'Compartilhar tela';btn.classList.toggle('on',window.__chatcordNativeSharing);}
-          });
-        })();
-    """.trimIndent()
+    private val handler = Handler(Looper.getMainLooper())
+    private var shareSession = 0
+    private var launching = false
+    private var remote: Messenger? = null
+    private var death: IBinder.DeathRecipient? = null
+    private var economy = true
+    private var owner = ""
+    private var destroyed = false
+    private var cancelled = false
+    private var events: Messenger? = null
+    private var lastPhase = "idle"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(17, 20, 30)
-        window.navigationBarColor = android.graphics.Color.rgb(17, 20, 30)
+        
         root = FrameLayout(this)
         web = WebView(this)
         root.addView(web, FrameLayout.LayoutParams(-1, -1))
+        if (Build.VERSION.SDK_INT >= 35) root.setOnApplyWindowInsetsListener { view, insets ->
+            val safe = insets.getInsets(android.view.WindowInsets.Type.systemBars() or
+                android.view.WindowInsets.Type.displayCutout() or android.view.WindowInsets.Type.ime())
+            view.setPadding(safe.left,safe.top,safe.right,safe.bottom)
+            android.view.WindowInsets.CONSUMED
+        }
         setContentView(root)
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(web, false)
@@ -96,7 +80,7 @@ class MainActivity : Activity() {
                 val event = try { JSONObject(message.data.orEmpty()) } catch (_: Exception) { return@addWebMessageListener }
                 runOnUiThread {
                     when (event.optString("type")) {
-                        "share-start" -> startScreenShare(event.optInt("channel", -1))
+                        "share-start" -> startScreenShare(event)
                         "share-stop" -> stopScreenShare()
                         "message-alert" -> sendMessageNotification(
                             event.optString("title", "Nova mensagem"), event.optString("body", "Você recebeu uma mensagem"))
@@ -105,20 +89,23 @@ class MainActivity : Activity() {
             }
         }
         web.webViewClient = object : WebViewClient() {
-            override fun onPageFinished(view: WebView, url: String?) {
-                super.onPageFinished(view, url)
-                // Legacy web (v11) has no native screen button; this shim lets
-                // the v12 Android build work while the web deployment is updated.
-                // It runs only on our trusted, HTTPS Chatcord origin.
-                if (android.net.Uri.parse(url ?: "").host == trustedHost &&
-                    android.net.Uri.parse(url ?: "").scheme == "https") {
-                    view.evaluateJavascript(LEGACY_NATIVE_BRIDGE, null)
-                }
+            override fun onPageStarted(view: WebView,url: String?,icon: android.graphics.Bitmap?) {
+                stopScreenShare()
+                super.onPageStarted(view,url,icon)
+            }
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                stopScreenShare()
+                root.removeView(view)
+                destroyed = true
+                view.destroy()
+                android.widget.Toast.makeText(this@MainActivity,"A página foi encerrada pelo Android. Reconectando…",android.widget.Toast.LENGTH_LONG).show()
+                recreate()
+                return true
             }
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url
                 if (url.scheme == "https" && url.host == trustedHost) return false
-                if (url.scheme == "https") startActivity(Intent(Intent.ACTION_VIEW, url))
+                if (url.scheme == "https") runCatching { startActivity(Intent(Intent.ACTION_VIEW, url)) }
                 return true
             }
         }
@@ -161,14 +148,6 @@ class MainActivity : Activity() {
                 web.visibility = View.VISIBLE; fullCallback?.onCustomViewHidden(); fullCallback = null
             }
         }
-        ScreenShareService.onState = { sharing, message ->
-            val payload = JSONObject().put("sharing", sharing).put("message", message)
-            runOnUiThread {
-                if (!sharing) android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show()
-                web.evaluateJavascript(
-                    "window.dispatchEvent(new CustomEvent('chatcord-native-screen', {detail:$payload}));", null)
-            }
-        }
         web.loadUrl(chatUrl)
         val notificationManager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         notificationManager.createNotificationChannel(NotificationChannel(
@@ -177,23 +156,101 @@ class MainActivity : Activity() {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), notificationCode)
     }
 
-    private fun startScreenShare(channel: Int) {
-        if (channel <= 0) { updateScreenState(false, "Entre primeiro em uma sala de voz"); return }
-        if (ScreenShareService.active) { updateScreenState(true, "Transmissão já está ativa"); return }
+    private fun startScreenShare(event: JSONObject) {
+        if (requestedChannel > 0 || launching || remote != null || destroyed) return
+        val channel = event.optInt("channel",-1)
+        if (channel <= 0) { updateScreenState("stopped","Entre primeiro em uma sala de voz."); return }
         requestedChannel = channel
-        val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+        owner = event.optString("parent")
+        economy = event.optString("quality","economy") != "balanced"
+        cancelled = false
         try {
-            startActivityForResult(manager.createScreenCaptureIntent(), captureCode)
-        } catch (e: RuntimeException) {
-            android.util.Log.e("ChatcordShare", "PERMISSION_DIALOG_FAILED", e)
-            updateScreenState(false, "Permissão de tela indisponível: ${e.message}")
+            updateScreenState("permission","Aguardando sua autorização.")
+            val manager = getSystemService(MediaProjectionManager::class.java)
+            startActivityForResult(manager.createScreenCaptureIntent(),captureCode)
+        } catch (_: RuntimeException) {
+            requestedChannel = -1
+            updateScreenState("stopped","Permissão de tela indisponível.")
         }
     }
-    private fun stopScreenShare() {
-        startService(Intent(this, ScreenShareService::class.java).setAction(ScreenShareService.ACTION_STOP))
+    private fun launchShare(channel: Int,consent: Intent) {
+        val token = CookieManager.getInstance().getCookie(chatUrl).orEmpty().split(';')
+            .map { it.trim() }.firstOrNull { it.matches(Regex("s=[a-f0-9]{64}")) }
+        if (token == null) { updateScreenState("stopped","Entre novamente na sua conta."); return }
+        launching = true
+        val session = ++shareSession
+        val listener = Messenger(Handler(Looper.getMainLooper()) { msg ->
+            if (session != shareSession || destroyed || msg.sendingUid != android.os.Process.myUid()) return@Handler true
+            val phase = msg.data.getString("phase") ?: return@Handler true
+            val detail = msg.data.getString("message").orEmpty()
+            if (phase == "stopped") {
+                finishShare(detail)
+            } else if (!cancelled) {
+                if (remote == null) {
+                    remote = msg.replyTo
+                    launching = false
+                    val recipient = IBinder.DeathRecipient {
+                        handler.post {
+                            if (shareSession == session) finishShare("A captura parou durante a etapa " + lastPhase + ". A chamada continua.")
+                        }
+                    }
+                    try {
+                        remote!!.binder.linkToDeath(recipient,0)
+                        death = recipient
+                    } catch (_: RemoteException) {
+                        finishShare("Captura interrompida. Tente novamente.")
+                        return@Handler true
+                    }
+                }
+                updateScreenState(phase,detail)
+            }
+            true
+        })
+        events = listener
+        val service = Intent(this,ScreenShareService::class.java).setAction(ScreenShareService.START)
+            .putExtra("channel",channel).putExtra("capture",consent).putExtra("receiver",listener)
+            .putExtra("session",token).putExtra("economy",economy).putExtra("parent",owner)
+        try {
+            checkNotNull(startForegroundService(service))
+            handler.postDelayed({
+                if (shareSession == session && launching) {
+                    stopService(Intent(this,ScreenShareService::class.java))
+                    finishShare("A captura não iniciou a tempo.")
+                }
+            },30000)
+        } catch (_: RuntimeException) { finishShare("Não foi possível iniciar o serviço de tela.") }
     }
-    private fun updateScreenState(sharing: Boolean, message: String) {
-        ScreenShareService.onState?.invoke(sharing, message)
+    private fun finishShare(message: String) {
+        ++shareSession
+        death?.let { runCatching { remote?.binder?.unlinkToDeath(it,0) } }
+        death = null
+        remote = null
+        events = null
+        launching = false
+        updateScreenState("stopped",message)
+    }
+    private fun stopScreenShare() {
+        cancelled = true
+        if (remote == null && !launching) return
+        val session = shareSession
+        if (remote != null) {
+            runCatching { remote?.send(Message.obtain()) }.onFailure {
+                stopService(Intent(this,ScreenShareService::class.java))
+            }
+        } else stopService(Intent(this,ScreenShareService::class.java))
+        handler.postDelayed({
+            if (shareSession == session) {
+                stopService(Intent(this,ScreenShareService::class.java))
+                finishShare("Transmissão encerrada.")
+            }
+        },4500)
+    }
+    private fun updateScreenState(phase: String,message: String) {
+        if (destroyed || isFinishing) return
+        lastPhase = phase
+        val payload = JSONObject().put("sharing",phase != "stopped" && phase != "permission")
+            .put("phase",phase).put("message",message)
+        web.evaluateJavascript("window.dispatchEvent(new CustomEvent('chatcord-native-screen',{detail:$payload}));",null)
     }
     private fun sendMessageNotification(title: String, body: String) {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
@@ -231,21 +288,12 @@ class MainActivity : Activity() {
             chooser?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data))
             chooser = null
         } else if (requestCode == captureCode) {
-            if (resultCode == RESULT_OK && data != null && requestedChannel > 0) {
-                val share = Intent(this, ScreenShareService::class.java)
-                    .setAction(ScreenShareService.ACTION_START)
-                    .putExtra(ScreenShareService.EXTRA_RESULT, resultCode)
-                    .putExtra(ScreenShareService.EXTRA_CAPTURE, data)
-                    .putExtra(ScreenShareService.EXTRA_CHANNEL, requestedChannel)
-                try {
-                    if (Build.VERSION.SDK_INT >= 26) startForegroundService(share)
-                    else startService(share)
-                } catch (e: RuntimeException) {
-                    android.util.Log.e("ChatcordShare", "SERVICE_LAUNCH_FAILED", e)
-                    updateScreenState(false, "Não foi possível iniciar serviço: ${e.message}")
-                }
-            } else updateScreenState(false, "Compartilhamento cancelado")
+            val channel = requestedChannel
             requestedChannel = -1
+            if (!destroyed && !cancelled && resultCode == RESULT_OK && data != null && channel > 0) {
+                try { launchShare(channel,data) }
+                catch (_: RuntimeException) { finishShare("Não foi possível abrir a captura.") }
+            } else updateScreenState("stopped","Compartilhamento cancelado.")
         }
     }
     @Deprecated("Back navigation")
@@ -254,9 +302,15 @@ class MainActivity : Activity() {
         if (web.canGoBack()) web.goBack() else super.onBackPressed()
     }
     override fun onDestroy() {
-        ScreenShareService.onState = null
-        pendingPermission?.deny()
-        web.destroy()
+        stopScreenShare()
+        if (!destroyed) {
+            pendingPermission?.deny()
+            root.removeView(web)
+            web.destroy()
+        }
+        destroyed = true
+        handler.removeCallbacksAndMessages(null)
+        death?.let { runCatching { remote?.binder?.unlinkToDeath(it,0) } }
         super.onDestroy()
     }
 }

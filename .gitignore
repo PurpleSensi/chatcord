@@ -11,3 +11,10 @@ apps/windows/node_modules/
 .gradle/
 *.apk
 *.aab
+**/local.properties
+**/.kotlin/
+**/.idea/
+*.jks
+*.keystore
+*.log
+chatcord-erro-android.txt

@@ -7,7 +7,9 @@ android {
     namespace = "com.chatcord.app"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.chatcord.app"
+        val preview = providers.gradleProperty("preview").orNull == "true"
+        applicationId = if (preview) "com.chatcord.app.preview16" else "com.chatcord.app"
+        manifestPlaceholders["appTitle"] = if (preview) "Chatcord 16" else "Chatcord"
         minSdk = 26
         targetSdk = 35
         versionCode = 17
@@ -18,7 +20,10 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
+}
+
+kotlin {
+    compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
 }
 
 dependencies {

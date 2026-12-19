@@ -1,10 +1,11 @@
 {
   "name": "chatcord-server",
-  "version": "1.0.0",
+  "version": "1.6.0",
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js && node --check postgres.js && node --check postgres-worker.js"
+    "check": "node --check server.js && node --check postgres.js && node --check postgres-worker.js && node --check public/studio.js && node --check apps/windows/main.cjs && node --check apps/windows/picker.cjs && node --check apps/windows/picker.js",
+    "test": "npm run check && node teste-contrato.mjs && node tests/call.mjs"
   },
   "dependencies": {
     "ws": "^8.18.0",

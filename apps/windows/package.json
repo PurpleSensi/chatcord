@@ -1,7 +1,7 @@
 {
   "name": "chatcord-desktop",
   "productName": "Chatcord",
-  "version": "1.2.0",
+  "version": "1.6.0",
   "private": true,
   "main": "main.cjs",
   "description": "Aplicativo de comunicação Chatcord para Windows",
@@ -11,8 +11,8 @@
   },
   "dependencies": {},
   "devDependencies": {
-    "electron": "^33.4.11",
-    "electron-builder": "^25.1.8"
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
   },
   "build": {
     "appId": "com.chatcord.desktop",
@@ -24,7 +24,10 @@
       "main.cjs",
       "preload.cjs",
       "assets/**/*",
-      "package.json"
+      "package.json",
+      "picker.html",
+      "picker.cjs",
+      "picker.js"
     ],
     "win": {
       "target": [

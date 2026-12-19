@@ -47,4 +47,4 @@ T('proteção contra spam de mensagens (limite por tempo)',!!got(B2,'err'));
 const bu=(await api('a','GET','/servers/'+sv.id+'/members')).j.find(m=>m.username=='userb').id;
 T('moderador/dono bane membro',(await api('a','POST',`/servers/${sv.id}/members/${bu}/ban`)).s==200);
 T('banido perde acesso e não reentra',(await api('b','GET','/channels/'+txt+'/messages')).s==403&&(await api('b','POST','/join/'+inv)).s==403);
-console.log(bad?`\n${bad} TESTE(S) FALHARAM`:'\nTODOS OS TESTES PASSARAM');process.exit(0);
+console.log(bad?`\n${bad} TESTE(S) FALHARAM`:'\nTODOS OS TESTES PASSARAM');process.exit(bad?1:0);

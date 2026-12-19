@@ -430,7 +430,10 @@ function connect(){ws=new WebSocket((location.protocol=='https:'?'wss://':'ws://
   else if(m.t=='peers'&&V&&m.cid===V.cid){m.peers.forEach(p=>mkpc(p.id,p.name,p.uid,p.screenOnly));sendFlags();callSummary()}
   else if(m.t=='vpeer'&&V&&m.cid===V.cid&&m.id!==myId){mkpc(m.id,m.name,m.uid,m.screenOnly,true);callSummary()}
   else if(m.t=='sig'&&V&&(!m.cid||m.cid===V.cid)){
-   const peer=V.pcs[m.from];
+   // A screen offer can arrive before the voice participant list is processed.
+   // Register the screen peer immediately so early SDP/ICE/media messages are retained.
+   let peer=V.pcs[m.from];
+   if(!peer&&m.screenOnly&&m.from)peer=mkpc(m.from,m.name||'Participante',m.uid,true,true);
    if(peer)peer.queue=(peer.queue||Promise.resolve()).then(()=>V?.pcs[m.from]===peer&&onSig(m.from,m.data,m.name,m.uid,m.screenOnly)).catch(e=>console.warn('WebRTC',e.message));
   }
   else if(m.t=='forcemute'&&V){V.muted=true;syncAudio();toast('Você foi silenciado por '+m.by)}
@@ -544,7 +547,7 @@ function ctl(){
 }
 function localMediaState(){return {cam:!!V?.cam?.getVideoTracks().some(t=>t.readyState==='live'),screen:!!V?.scr?.getVideoTracks().some(t=>t.readyState==='live'),camStream:V?.loc?.id||'',screenStream:V?.scr?.id||''}}
 function sendMediaState(to){if(!V)return;const media=localMediaState();if(to)sig(to,{media});else Object.keys(V.pcs).filter(id=>!V.pcs[id].screenOnly).forEach(id=>sig(id,{media}));refreshMediaIndicators()}
-function streamLabelFor(peer,id,mine){if(mine)return id==='scr'?'screen':V?.cam?.getVideoTracks().some(t=>t.readyState==='live')?'camera':'voice';const m=V?.pcs?.[peer]?.media;if(m?.screen&&m.screenStream===id)return 'screen';if(m?.cam&&m.camStream===id)return 'camera';if(m?.camStream===id)return 'voice';// Older peers: best-effort distinction based on first media stream.
+function streamLabelFor(peer,id,mine){if(mine)return id==='scr'?'screen':V?.cam?.getVideoTracks().some(t=>t.readyState==='live')?'camera':'voice';if(V?.pcs?.[peer]?.screenOnly)return 'screen';const m=V?.pcs?.[peer]?.media;if(m?.screen&&m.screenStream===id)return 'screen';if(m?.cam&&m.camStream===id)return 'camera';if(m?.camStream===id)return 'voice';// Older peers: best-effort distinction based on first media stream.
 return V?.first?.[peer]===id?'voice':'screen'}
 function refreshMediaIndicators(){
  if(!V)return;
@@ -553,7 +556,7 @@ function refreshMediaIndicators(){
   const local=mine?localMediaState():null,remote=peer?V.pcs[peer]?.media:null;
   let kind=streamLabelFor(peer,id,mine);const hasVideo=!!d.querySelector('video')?.srcObject?.getVideoTracks().some(t=>t.readyState==='live'&&!t.muted);
   if(kind==='voice'&&hasVideo)kind='camera';
-  const activeScreen=mine?local.screen:remote?.screen;
+  const activeScreen=mine?local.screen:(remote?.screen||!!V?.pcs?.[peer]?.screenOnly);
   const activeCam=mine?local.cam:remote?.cam;
   // A flag tells the truth about sharing/camera status; a missing remote frame is not presented as live video.
   const live=kind==='screen'?!!activeScreen&&hasVideo:kind==='camera'?!!activeCam&&hasVideo:false;

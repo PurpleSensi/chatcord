@@ -93,6 +93,22 @@ class MainActivity : Activity() {
                 stopScreenShare()
                 super.onPageStarted(view,url,icon)
             }
+            override fun onPageFinished(view: WebView, url: String?) {
+                super.onPageFinished(view, url)
+                val uri = Uri.parse(url.orEmpty())
+                if (uri.scheme != "https" || uri.host != trustedHost || uri.port != -1) return
+                // Keep portrait shares inside their tile, including the current v15 web deployment.
+                // Apply only to our own origin. Other frames and external websites are unaffected.
+                view.evaluateJavascript("""
+                    (function(){
+                      if(document.getElementById('chatcord-screen-fit-161')) return;
+                      var style=document.createElement('style');
+                      style.id='chatcord-screen-fit-161';
+                      style.textContent='.tile.video-active > video{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:100%!important;max-height:100%!important;object-fit:contain!important;object-position:center!important}';
+                      (document.head || document.documentElement).appendChild(style);
+                    })();
+                """.trimIndent(), null)
+            }
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
                 stopScreenShare()
                 root.removeView(view)

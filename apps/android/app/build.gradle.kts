@@ -8,12 +8,12 @@ android {
     compileSdk = 35
     defaultConfig {
         val preview = providers.gradleProperty("preview").orNull == "true"
-        applicationId = if (preview) "com.chatcord.app.preview16" else "com.chatcord.app"
-        manifestPlaceholders["appTitle"] = if (preview) "Chatcord 16" else "Chatcord"
+        applicationId = if (preview) "com.chatcord.app.preview162" else "com.chatcord.app"
+        manifestPlaceholders["appTitle"] = if (preview) "Chatcord 16.2" else "Chatcord"
         minSdk = 26
         targetSdk = 35
-        versionCode = 17
-        versionName = "1.6.0"
+        versionCode = 19
+        versionName = "1.6.2"
     }
     buildTypes { release { isMinifyEnabled = false } }
     compileOptions {

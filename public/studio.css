@@ -173,3 +173,6 @@ body{font-family:Inter,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:an
 #voice #react{padding:8px;background:transparent}
 #voice .voice-head>div:first-child{flex:1}
 @media(max-width:420px){#voice #view-all span{display:none}#voice .voice-head .view-actions{gap:4px}#voice .call-help{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+
+/* Ajusta a transmissão vertical à área de vídeo sem cortar a imagem. */
+.tile.video-active > video { position:absolute !important; inset:0 !important; width:100% !important; height:100% !important; max-width:100% !important; max-height:100% !important; object-fit:contain !important; object-position:center !important; }

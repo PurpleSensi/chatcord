@@ -213,10 +213,12 @@ class ScreenShareService : Service() {
     private inner class Peer(val id: String) : PeerConnection.Observer {
         private lateinit var pc: PeerConnection
         private val pending = ArrayList<IceCandidate>()
+        private val descriptions = ArrayList<JSONObject>()
         private var ready = false
         private var sending = false
         private var busy = false
         private var retried = false
+        private var retryWaits = 0
         var connected = false
         private fun current(action: () -> Unit) = enqueue { if (peers[id] === this) action() }
         private fun signal(key: String,obj: JSONObject) = send(JSONObject().put("t","sig").put("to",id)
@@ -247,7 +249,7 @@ class ScreenShareService : Service() {
                 pc.setLocalDescription(Sdp(done = {
                     busy = false
                     signal("d",JSONObject().put("type",if (offer) "offer" else "answer").put("sdp",desc.description))
-                    if (!offer && !sending) attach()
+                    if (!offer && !sending) attach() else drainDescriptions()
                 }),desc)
             })
             if (offer) pc.createOffer(listener,MediaConstraints()) else pc.createAnswer(listener,MediaConstraints())
@@ -263,8 +265,12 @@ class ScreenShareService : Service() {
                 "offer" -> SessionDescription.Type.OFFER
                 else -> return
             }
-            if (busy || (type == SessionDescription.Type.ANSWER &&
-                    pc.signalingState() != PeerConnection.SignalingState.HAVE_LOCAL_OFFER)) return
+            if (busy) {
+                if (descriptions.size < 8) descriptions.add(JSONObject().put("d", obj))
+                return
+            }
+            if (type == SessionDescription.Type.ANSWER &&
+                    pc.signalingState() != PeerConnection.SignalingState.HAVE_LOCAL_OFFER) return
             busy = true
             ready = false
             pc.setRemoteDescription(Sdp(done = {
@@ -272,8 +278,11 @@ class ScreenShareService : Service() {
                 pending.forEach { pc.addIceCandidate(it) }
                 pending.clear()
                 busy = false
-                if (type == SessionDescription.Type.OFFER) describe(false)
+                if (type == SessionDescription.Type.OFFER) describe(false) else drainDescriptions()
             }), SessionDescription(type,obj.getString("sdp")))
+        }
+        private fun drainDescriptions() {
+            while (!busy && descriptions.isNotEmpty()) receive(descriptions.removeAt(0))
         }
         private fun retry() {
             if (closing.get() || peers[id] !== this || connected) return
@@ -282,6 +291,8 @@ class ScreenShareService : Service() {
                 pc.restartIce()
                 describe(true)
                 worker.postDelayed({ if (!connected && peers[id] === this) failed() },15000)
+            } else if (!retried && retryWaits++ < 3) {
+                worker.postDelayed({ retry() }, 8000L)
             } else if (!retried) failed()
         }
         private fun failed() {

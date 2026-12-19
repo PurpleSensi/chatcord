@@ -234,7 +234,7 @@ class ScreenShareService : Service() {
             // On v15 the browser starts with an audio offer. Answer it before adding a video
             // transceiver. On v16 the browser is receive-only and waits for our offer.
             if (modern) attach()
-            worker.postDelayed({ if (peers[id] === this && !connected) retry() },24000L)
+            worker.postDelayed({ if (peers[id] === this && !connected) retry() },40000L)
         }
         private fun attach() {
             if (sending) return
@@ -290,7 +290,7 @@ class ScreenShareService : Service() {
                 retried = true
                 pc.restartIce()
                 describe(true)
-                worker.postDelayed({ if (!connected && peers[id] === this) failed() },15000)
+                worker.postDelayed({ if (!connected && peers[id] === this) failed() },30000)
             } else if (!retried && retryWaits++ < 3) {
                 worker.postDelayed({ retry() }, 8000L)
             } else if (!retried) failed()
@@ -305,19 +305,23 @@ class ScreenShareService : Service() {
         private inner class Sdp(val created: (SessionDescription)->Unit = {},val done: ()->Unit = {}) : SdpObserver {
             override fun onCreateSuccess(sdp: SessionDescription?) = current { if (sdp != null) created(sdp) else failed() }
             override fun onSetSuccess() = current { done() }
-            override fun onCreateFailure(error: String?) = current { failed() }
-            override fun onSetFailure(error: String?) = current { failed() }
+            override fun onCreateFailure(error: String?) = current { Log.w(TAG,"SDP_CREATE_FAILED"); failed() }
+            override fun onSetFailure(error: String?) = current { Log.w(TAG,"SDP_SET_FAILED"); failed() }
         }
         override fun onConnectionChange(state: PeerConnection.PeerConnectionState?) = current {
+            Log.i(TAG,"peer_state=$state")
             connected = state == PeerConnection.PeerConnectionState.CONNECTED
             if (state == PeerConnection.PeerConnectionState.FAILED) retry() else status()
         }
         override fun onIceCandidate(candidate: IceCandidate?) = current {
-            if (candidate != null) signal("c",JSONObject().put("candidate",candidate.sdp)
+            if (candidate != null) {
+                Log.i(TAG,"ice_candidate_type=" + when { candidate.sdp.contains(" typ relay") -> "relay"; candidate.sdp.contains(" typ srflx") -> "srflx"; else -> "other" })
+                signal("c",JSONObject().put("candidate",candidate.sdp)
                 .put("sdpMid",candidate.sdpMid).put("sdpMLineIndex",candidate.sdpMLineIndex))
+            }
         }
         override fun onSignalingChange(state: PeerConnection.SignalingState?) {}
-        override fun onIceConnectionChange(state: PeerConnection.IceConnectionState?) {}
+        override fun onIceConnectionChange(state: PeerConnection.IceConnectionState?) { Log.i(TAG,"ice_state=$state") }
         override fun onIceConnectionReceivingChange(receiving: Boolean) {}
         override fun onIceGatheringChange(state: PeerConnection.IceGatheringState?) {}
         override fun onIceCandidatesRemoved(candidates: Array<out IceCandidate>?) {}

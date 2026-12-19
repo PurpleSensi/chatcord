@@ -21,6 +21,8 @@ function syncPanels(){
  $('#chat-toggle').innerHTML=ic('chat',20)+(voice&&V.unread?`<b class="bg">${V.unread}</b>`:'');
  $('#pins').hidden=$('#search').hidden=!canChat();
  $('#callbar').hidden=!V||voice;
+ $('#voice-panel').hidden=!V;
+ $('#user-voice-controls').hidden=!V;
  $('#ty').hidden=!canChat();
  if(!canChat())$('#rp').hidden=true;
  if(V)syncCall();
@@ -56,6 +58,11 @@ function syncCall(){
  const line=$('#share-line');
  line.hidden=!V.scr&&nativePhase==='stopped';
  line.textContent=V.scr?'Você está compartilhando sua tela':nativeMessage;
+ const panel=$('#voice-panel');
+ panel.hidden=false;
+ const userControls=$('#user-voice-controls');userControls.hidden=false;
+ userControls.innerHTML=`<button data-quick="vm" aria-label="Microfone" title="Microfone">${ic(V.muted||V.deafened?'micoff':'mic',18)}</button><button data-quick="vd" aria-label="Áudio" title="Áudio">${ic('headphones',18)}</button>`;
+ panel.innerHTML=`<div class="vp-head"><button data-return class="vp-status" title="Voltar à chamada"><strong>${esc(status)}</strong><small>${esc(V.name)}</small></button><button data-quick="vl" title="Desconectar" aria-label="Desconectar">${ic('phone',18)}</button></div><div class="vp-actions"><button data-quick="vc" aria-label="Câmera" title="Câmera">${ic('cam',19)}</button><button data-quick="vs" aria-label="Compartilhar tela" title="Compartilhar tela">${ic('mon',19)}</button><button data-quick="vm" aria-label="Microfone" title="Microfone">${ic(V.muted||V.deafened?'micoff':'mic',19)}</button><button data-quick="vd" aria-label="Áudio" title="Áudio">${ic('headphones',19)}</button></div>`;
  const bar=$('#callbar');
  if(!bar.hidden){
   bar.innerHTML=`<button data-return><i></i><strong>${esc(V.name)}</strong> <small>${live?'Transmitindo':status}</small></button>

@@ -1,0 +1,15 @@
+CHATCORD 17 — SITE, ANDROID E DIAGNÓSTICO
+
+1. Instale o Chatcord-17-teste.apk separado. Ele abre ao lado das versões anteriores e exige Android 8 ou posterior.
+
+2. Extraia este arquivo. Publique no repositório GitHub usado pelo Render os três arquivos da pasta public, mantendo os mesmos nomes: index.html, studio.css e studio.js. Aguarde o Render terminar a publicação. Se alterou esses arquivos depois da versão 16.2, faça uma cópia e compare antes de substituir.
+
+3. Feche e reabra o site e o aplicativo. Entre com duas contas na mesma sala de voz. Inicie o compartilhamento no Android e autorize o sistema.
+
+4. Se continuar conectando, a causa ainda não foi identificada. Para gerar o registro, ative as opções de desenvolvedor e a depuração USB, conecte o celular ao computador, autorize a conexão e, no PowerShell, entre na pasta apps/android deste ZIP extraído. Execute:
+
+  powershell.exe -ExecutionPolicy Bypass -File .\COLETAR-ERRO-ANDROID.ps1
+
+O script pedirá que você reproduza o erro e pressione Enter. Envie o arquivo chatcord-erro-android.txt gerado depois de revisar seu conteúdo. O PC deve ter Android SDK Platform-Tools instalado.
+
+Esta versão melhora o visual e o diagnóstico; o vídeo de tela foi testado entre navegadores com uma fonte simulada, não em um Galaxy A17 físico. A compilação de teste usa assinatura de depuração.

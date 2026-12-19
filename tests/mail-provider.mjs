@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import {mailProviderReady,sendMail} from '../mail-provider.js';
+const b={MAIL_PROVIDER:'brevo',BREVO_API_KEY:'test-key',BREVO_SENDER_EMAIL:'sender@example.test'};
+const resend={RESEND_API_KEY:'test-resend-key',MAIL_FROM:'Chatcord <sender@example.test>'};
+let calls=[];
+const mock=async(url, options)=>{calls.push({url,...options,body:JSON.parse(options.body)});return {ok:true,status:201}};
+assert.equal(mailProviderReady(b),true);
+assert.equal(await sendMail('receiver@example.test','Teste','Código 123',b,mock),true);
+assert.equal(calls[0].url,'https://api.brevo.com/v3/smtp/email');
+assert.equal(calls[0].headers['api-key'],'test-key');
+assert.deepEqual(calls[0].body.sender,{name:'Chatcord',email:'sender@example.test'});
+assert.deepEqual(calls[0].body.to,[{email:'receiver@example.test'}]);
+assert.equal(calls[0].body.textContent,'Código 123');
+assert.equal(await sendMail('receiver@example.test','S','T',resend,mock),true);
+assert.equal(calls[1].url,'https://api.resend.com/emails');
+assert.equal(mailProviderReady({MAIL_PROVIDER:'brevo',BREVO_API_KEY:'x'}),false);
+assert.equal(await sendMail('receiver@example.test','S','T',{MAIL_PROVIDER:'unknown'},mock),false);
+assert.equal(calls.length,2);
+const originalWarn=console.warn;console.warn=()=>{};
+try{assert.equal(await sendMail('receiver@example.test','S','T',b,async()=>({ok:false,status:403})),false);assert.equal(await sendMail('receiver@example.test','S','T',b,async()=>{throw Error('connection')}),false)}finally{console.warn=originalWarn}
+console.log('OK Brevo and Resend payloads, missing settings and failure handling');

@@ -1,5 +1,5 @@
 import http from 'node:http';import fs from 'node:fs';import path from 'node:path';import crypto from 'node:crypto';
-import {PostgresSync} from './postgres.js';import {DatabaseSync} from 'node:sqlite';import {WebSocketServer} from 'ws';import zlib from 'node:zlib';
+import {mailProviderReady,sendMail} from './mail-provider.js';import {PostgresSync} from './postgres.js';import {DatabaseSync} from 'node:sqlite';import {WebSocketServer} from 'ws';import zlib from 'node:zlib';
 const PORT=process.env.PORT||3000,ROOT=process.cwd(),BASE=process.env.BASE_URL||process.env.RENDER_EXTERNAL_URL||'http://localhost:'+PORT;
 const DATA=path.resolve(process.env.DATA_DIR||ROOT),UP=path.join(DATA,'uploads');
 // Configurable safety limit. Unlimited payloads cannot be safely hosted by Node/Neon.
@@ -21,9 +21,10 @@ create table if not exists channels(id integer primary key,sid int,name text,typ
 create table if not exists messages(id integer primary key,cid int,uid int,text text,att text default '',created int);
 create table if not exists invites(code text primary key,sid int);
 create table if not exists reports(id integer primary key,uid int,target text,reason text,created int);
+create table if not exists admin_audit(id integer primary key,actor int,action text,target text,created bigint);
 create table if not exists upload_meta(id text primary key,filename text,mime text,bytes int,created bigint);
 create table if not exists upload_parts(id text,seq int,data text,primary key(id,seq));`);
-for(const x of ["alter table messages add column pinned int default 0","alter table users add column theme text default '{}'","alter table messages add column reply int default 0","alter table messages add column edited int default 0","alter table messages add column fname text default ''"])try{db.exec(x)}catch{}
+for(const x of ["alter table users add column premium_until bigint default 0","alter table reports add column state text default 'open'","alter table reports add column resolved_by int default 0","alter table reports add column resolved_at bigint default 0","alter table messages add column pinned int default 0","alter table users add column theme text default '{}'","alter table messages add column reply int default 0","alter table messages add column edited int default 0","alter table messages add column fname text default ''"])try{db.exec(x)}catch{}
 const RL=new Map(),IP=r=>process.env.TRUST_PROXY?String(r.headers['x-forwarded-for']||'').split(',')[0].trim():r.socket.remoteAddress;
 function rate(k,b,max,ms){const id=b+k,a=(RL.get(id)||[]).filter(t=>t>Date.now()-ms);if(a.length>=max)throw {c:429,m:'Muitas requisições. Aguarde um instante.'};a.push(Date.now());RL.set(id,a)}
 const ok=(k,b,m,ms)=>{try{rate(k,b,m,ms);return true}catch{return false}};
@@ -38,8 +39,9 @@ const ERR=(m,c=400)=>{throw {c,m}},need=u=>u||ERR('Faça login',401);
 const hashPw=(p,s=crypto.randomBytes(16).toString('hex'))=>s+':'+crypto.scryptSync(p,s,64).toString('hex');
 const check=(p,h)=>{const [s,x]=h.split(':');return crypto.timingSafeEqual(Buffer.from(x,'hex'),crypto.scryptSync(p,s,64))};
 const img=s=>/^\/uploads\/[\w.-]+$/.test(s||'')?s:'';
-const pub=u=>u&&{id:u.id,username:u.username,display:u.display,bio:u.bio,status:u.status,presence:u.hide_online?'offline':u.presence,avatar:u.avatar,banner:u.banner,color:u.color};
-const meOf=u=>({...pub(u),presence:u.presence,email:u.email,admin:u.admin,verified:u.verified,hide_online:u.hide_online,theme:JSON.parse(u.theme||'{}')});
+const premium=u=>Number(u?.premium_until||0)>now();
+const pub=u=>u&&{premium:premium(u),id:u.id,username:u.username,display:u.display,bio:u.bio,status:u.status,presence:u.hide_online?'offline':u.presence,avatar:u.avatar,banner:u.banner,color:u.color};
+const meOf=u=>({...pub(u),presence:u.presence,email:u.email,admin:u.admin,verified:u.verified,hide_online:u.hide_online,premium_until:Number(u.premium_until||0),theme:JSON.parse(u.theme||'{}')});
 const cookies=r=>Object.fromEntries((r.headers.cookie||'').split(';').filter(Boolean).map(c=>c.trim().split('=')));
 const auth=r=>{const t=cookies(r).s,s=t&&one('select uid from sessions where token=? and exp>?',t,now());return s&&one('select * from users where id=? and suspended=0',s.uid)||null};
 const tok=(kind,uid,ttl)=>{const t=crypto.randomBytes(24).toString('hex');run('insert into tokens values(?,?,?,?)',t,uid,kind,now()+ttl);return t};
@@ -58,11 +60,10 @@ route('GET','/api/upload-config',()=>({maxBytes:MAX_UPLOAD_BYTES,maxMB:MAX_UPLOA
 route('GET','/api/build',()=>({version:'16.0',androidScreenShareProtocol:3,uploadMaxBytes:MAX_UPLOAD_BYTES}));
 const tries=new Map();
 const testMail=()=>process.env.NODE_ENV==='test'&&!!process.env.MAIL_TEST_SINK;
-const emailReady=()=>testMail()||!!(process.env.RESEND_API_KEY&&process.env.MAIL_FROM);
+const emailReady=()=>testMail()||mailProviderReady();
 async function mail(to,subject,text){
  if(testMail()){fs.appendFileSync(process.env.MAIL_TEST_SINK,JSON.stringify({to,subject,text})+'\n',{mode:0o600});return true}
- if(!emailReady())return false;
- try{const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{'Authorization':'Bearer '+process.env.RESEND_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({from:process.env.MAIL_FROM,to:[to],subject,text}),signal:AbortSignal.timeout(10000)});if(!r.ok)console.warn('MAIL_DELIVERY_FAILED status='+r.status);return r.ok}catch{console.warn('MAIL_DELIVERY_UNAVAILABLE');return false}
+ return sendMail(to,subject,text);
 }
 const recoveryReady=()=>emailReady()&&String(process.env.RESET_CODE_SECRET||'').length>=32;
 const codeHash=(uid,code)=>crypto.createHmac('sha256',process.env.RESET_CODE_SECRET).update(String(uid)+':'+code).digest('hex');
@@ -117,7 +118,20 @@ route('POST','/api/reset',({b,req})=>{
 });
 // ---- perfil
 route('GET','/api/me',({u})=>meOf(need(u)));
-route('PATCH','/api/me',({u,b})=>{need(u);const F={display:s=>String(s).trim().slice(0,32)||u.username,bio:s=>String(s).slice(0,300),status:s=>String(s).slice(0,80),presence:s=>['online','away','busy'].includes(s)?s:'online',color:s=>/^#[0-9a-f]{6}$/i.test(s)?s:'#8b5cff',avatar:img,banner:img,hide_online:s=>s?1:0,theme:s=>JSON.stringify(cleanTheme(s))};
+function checkProfileImage(value,u){
+ const url=img(value);if(!value)return '';if(!url)ERR('Imagem de perfil inválida.');
+ const id=url.slice(9);let data;
+ if(process.env.DATABASE_URL){const m=one('select bytes from upload_meta where id=?',id);if(!m||m.bytes>4*1024*1024)ERR('Imagem de perfil não encontrada ou maior que 4 MB.');const parts=[];for(let i=0;i*256*1024<m.bytes;i++){const p=one('select data from upload_parts where id=? and seq=?',id,i);if(!p)ERR('Imagem incompleta.');parts.push(Buffer.from(p.data,'base64'))}data=Buffer.concat(parts)}
+ else {const f=path.join(UP,id);if(!fs.existsSync(f)||fs.statSync(f).size>4*1024*1024)ERR('Imagem de perfil não encontrada ou maior que 4 MB.');data=fs.readFileSync(f)}
+ const ext=id.split('.').pop();if(!['png','jpg','gif','webp'].includes(ext))ERR('Use uma imagem válida.');
+ // GIF e WebP são restritos de forma conservadora; APNG usa o bloco acTL.
+ if(!premium(u)&&(ext==='gif'||ext==='webp'||(ext==='png'&&data.includes(Buffer.from('acTL')))))ERR('Imagens animadas e WebP exigem Chatcord Premium. Use PNG ou JPG estático.');
+ return url;
+}
+function clearRestrictedProfile(u){for(const k of ['avatar','banner'])if(u[k])try{checkProfileImage(u[k],u)}catch{run(`update users set ${k}='' where id=?`,u.id)}}
+function expirePremium(){for(const u of q('select * from users where premium_until>0 and premium_until<=?',now())){clearRestrictedProfile(u);run('update users set premium_until=0 where id=?',u.id)}}
+expirePremium();setInterval(()=>{try{expirePremium()}catch(e){console.error('Falha ao atualizar benefícios:',e.message)}},60000).unref();
+route('PATCH','/api/me',({u,b})=>{need(u);for(const k of ['avatar','banner'])if(k in b)b[k]=checkProfileImage(b[k],u);const F={display:s=>String(s).trim().slice(0,32)||u.username,bio:s=>String(s).slice(0,300),status:s=>String(s).slice(0,80),presence:s=>['online','away','busy'].includes(s)?s:'online',color:s=>/^#[0-9a-f]{6}$/i.test(s)?s:'#8b5cff',avatar:img,banner:img,hide_online:s=>s?1:0,theme:s=>JSON.stringify(cleanTheme(s))};
  for(const k in b)if(F[k])run(`update users set ${k}=? where id=?`,F[k](b[k]),u.id);return meOf(one('select * from users where id=?',u.id))});
 route('POST','/api/me/username',({u,b,req})=>{
  need(u);rate(u.id,'username-change',5,3600e3);
@@ -189,12 +203,15 @@ route('PATCH','/api/messages/:id/pin',({u,p,b})=>{
 });
 route('DELETE','/api/messages/:id',({u,p})=>{need(u);const m=one('select m.*,c.sid from messages m join channels c on c.id=m.cid where m.id=?',+p.id)||ERR('Não encontrada',404);
  if(m.uid!==u.id)can(u.id,m.sid,'delete_msg');run('delete from messages where id=?',m.id);push(m.sid,{t:'del',id:m.id,cid:m.cid});return{ok:true}});
-route('POST','/api/report',({u,b})=>{need(u);run('insert into reports(uid,target,reason,created) values(?,?,?,?)',u.id,String(b.target||'').slice(0,100),String(b.reason||'').slice(0,500),now());return{ok:true}});
+route('POST','/api/report',({u,b})=>{need(u);rate(u.id,'report',10,3600000);const target=String(b.target||'').trim().slice(0,100),reason=String(b.reason||'').trim().slice(0,500);if(!target||!reason)ERR('Informe o alvo e o motivo da denúncia.');run('insert into reports(uid,target,reason,created) values(?,?,?,?)',u.id,target,reason,now());return{ok:true}});
 // ---- admin da plataforma
 const adm=u=>need(u).admin?u:ERR('Acesso negado',403);
 route('GET','/api/admin/stats',({u})=>{adm(u);const c=t=>one(`select count(*) n from ${t}`).n;return{users:c('users'),servers:c('servers'),channels:c('channels'),messages:c('messages'),reports:c('reports'),online:new Set([...socks.values()].map(w=>w.u.id)).size}});
-route('GET','/api/admin/users',({u})=>{adm(u);return q('select id,email,username,display,admin,suspended,verified,created from users order by id')});
+route('GET','/api/admin/users',({u})=>{adm(u);return q('select id,email,username,display,admin,suspended,verified,created,premium_until from users order by id')});
 route('POST','/api/admin/users/:id/suspend',({u,p,b})=>{adm(u);if(+p.id===u.id)ERR('Você não pode suspender a si mesmo');run('update users set suspended=? where id=?',b.on?1:0,+p.id);if(b.on){run('delete from sessions where uid=?',+p.id);for(const w of socks.values())if(w.u.id===+p.id)w.close()}return{ok:true}});
+route('POST','/api/admin/users/:id/premium',({u,p,b})=>{adm(u);const id=Number(p.id),target=one('select id from users where id=?',id);if(!target)ERR('Usuário não encontrado',404);const days=Number(b.days);if(!Number.isInteger(days)||days<0||days>3650)ERR('Informe entre 0 e 3650 dias.');const until=days?now()+days*86400000:0;run('update users set premium_until=? where id=?',until,id);if(!days)clearRestrictedProfile(one('select * from users where id=?',id));run('insert into admin_audit(actor,action,target,created) values(?,?,?,?)',u.id,days?'premium concedido: '+days+' dias':'premium removido',String(id),now());return{ok:true,premium_until:until}});
+route('POST','/api/admin/reports/:id/state',({u,p,b})=>{adm(u);if(!['open','resolved','dismissed'].includes(b.state))ERR('Estado inválido');const r=one('select id from reports where id=?',+p.id);if(!r)ERR('Denúncia não encontrada',404);run('update reports set state=?,resolved_by=?,resolved_at=? where id=?',b.state,b.state==='open'?0:u.id,b.state==='open'?0:now(),+p.id);run('insert into admin_audit(actor,action,target,created) values(?,?,?,?)',u.id,'denúncia: '+b.state,String(p.id),now());return{ok:true}});
+route('GET','/api/admin/audit',({u})=>{adm(u);return q('select a.*,u.username from admin_audit a left join users u on u.id=a.actor order by a.id desc limit 100')});
 route('GET','/api/admin/servers',({u})=>{adm(u);return q('select s.id,s.name,s.created,u.username owner,(select count(*) from members where sid=s.id) members from servers s left join users u on u.id=s.owner order by s.id')});
 route('DELETE','/api/admin/servers/:id',({u,p})=>{adm(u);push(+p.id,{t:'refresh'});delSrv(+p.id);return{ok:true}});
 route('GET','/api/admin/reports',({u})=>{adm(u);return q('select r.*,u.username from reports r left join users u on u.id=r.uid order by r.id desc limit 200')});

@@ -1,0 +1,23 @@
+CHATCORD - PAINEL DE ADMINISTRACAO E PREMIUM
+
+Esta entrega contem o projeto para revisao. Nao foi publicada automaticamente.
+Inclui o suporte a Brevo que ja existe na versao 19.
+
+O QUE FOI IMPLEMENTADO
+- Painel disponivel em Configuracoes > Painel da plataforma para contas com admin=1.
+- Exibicao de usuarios, denuncias, servidores e historico de acoes do Premium e denuncias.
+- Ativacao ou retirada manual de Premium, prazo de ate 3650 dias; ao conceder novamente, o novo prazo substitui o anterior.
+- Denuncias podem ser resolvidas, arquivadas ou reabertas. O envio tem limite por usuario.
+- GIF e WebP no perfil exigem Premium. PNG com bloco de animacao tambem exige Premium. PNG estatico e JPG continuam livres.
+- Ao remover ou vencer o Premium, fotos e banners restritos deixam de ficar selecionados. Os arquivos enviados nao sao apagados.
+
+ATENCAO: WebP estatico tambem e restrito nesta versao, por precaucao. Perfis animados de usuarios antigos sem plano nao foram migrados automaticamente.
+
+ENTRADA NO PAINEL
+Entre com sua conta normal de administrador. Nao existe senha universal ou conta administrativa nova neste pacote. No banco de producao, uma conta existente precisa ter admin=1; nao torne contas desconhecidas administradoras. Se nenhuma conta tiver acesso, sera necessario configurar uma conta especifica com seguranca no banco existente.
+
+PUBLICACAO
+Revisar e testar em um ambiente separado antes de substituir no GitHub. Nao substitua variaveis do Render nem o banco de dados. O servidor cria as colunas e a tabela de historico automaticamente na inicializacao. Faca backup do banco. O servidor foi testado localmente com SQLite; a migracao em Neon/Postgres ainda requer teste antes da publicacao.
+
+LIMITACOES
+Nao ha pagamento, assinatura automatica, presentes, impulsos, upload maior, emojis animados ou todas as funcoes do Discord Nitro. O plano e concedido manualmente e nao e uma integracao com Discord. O codigo nao prova compatibilidade com todos aparelhos nem corrige a transmissao Android. O APK nao esta incluido nem foi compilado nesta entrega.

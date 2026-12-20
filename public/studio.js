@@ -34,7 +34,7 @@ function toggleChat(open){
 }
 function sendFlags(){
  if(!V)return;
- const flags={t:'vflags',hand:!!V.hand,muted:V.muted||V.deafened,deaf:V.deafened,cam:!!V.cam,screen:!!V.scr};
+ const flags={t:'vflags',hand:!!V.hand,muted:V.muted||V.deafened||(pref.ptt&&!V.pttHeld),deaf:V.deafened,cam:!!V.cam,screen:!!V.scr};
  const key=myId+JSON.stringify(flags);
  if(key!==V.flags&&wsend(flags))V.flags=key
 }
@@ -48,7 +48,7 @@ function syncCall(){
  const others=Object.values(V.pcs).filter(p=>!p.screenOnly);
  const count=others.filter(p=>p.pc.connectionState==='connected').length;
  const status=V.reconnecting?'Reconectando':others.length===0?'Aguardando companhia':count===others.length?'Voz conectada':count?'Conexão parcial':'Conectando';
- const live=!!V.scr||nativeShareActive;
+ const live=!!V.scr||nativeShareActive;syncMotionPrefs();
  const quality=$('#connection');
  quality.textContent=elapsed();quality.title=status+' · Ver detalhes';
  quality.classList.toggle('pending',V.reconnecting||count!==others.length);
@@ -57,7 +57,7 @@ function syncCall(){
  if(sub)sub.textContent=status+' · '+total+(total===1?' pessoa':' pessoas');
  const line=$('#share-line');
  line.hidden=!V.scr&&nativePhase==='stopped';
- line.textContent=V.scr?'Você está compartilhando sua tela':nativeMessage;
+ line.textContent=V.scr?'Você está compartilhando sua tela · '+ChatcordQuality.config(modeFor(V)).label:nativeMessage;
  const panel=$('#voice-panel');
  panel.hidden=false;
  const userControls=$('#user-voice-controls');userControls.hidden=false;
@@ -75,7 +75,7 @@ function syncCall(){
 setInterval(()=>{if(V)$('#connection').textContent=elapsed()},1000)
 function syncAudio(){
  if(!V)return;
- V.loc.getAudioTracks().forEach(t=>t.enabled=!V.deafened&&!V.muted);
+ applyVoiceGate();
  for(const tile of document.querySelectorAll('.tile[data-p]')){
   const a=tile.querySelector('audio');
   a.muted=V.deafened;a.volume=Math.max(0,Math.min(1,(V.vol[tile.dataset.p]??1)*(pref.vol??1)));
@@ -96,7 +96,7 @@ async function toggleMic(){
   try{
    const media=await navigator.mediaDevices.getUserMedia({audio:mic()});
    if(V!==call){media.getTracks().forEach(t=>t.stop());return}
-   const track=media.getAudioTracks()[0];call.loc.addTrack(track);addTr(call.loc,track);
+   const track=media.getAudioTracks()[0];call.loc.addTrack(track);applyVoiceGate();addTr(call.loc,track);
    tile('me',call.loc,S.me.display+' (você)',true)
   }catch(e){call.muted=true;toast(callError(e))}finally{call.requestMic=false}
  }
@@ -110,7 +110,7 @@ async function toggleCamera(){
    for(const t of call.cam.getTracks()){rmTr(t);call.loc.removeTrack(t);t.stop()}
    call.cam=null;
   }else{
-   const stream=await navigator.mediaDevices.getUserMedia({video:pref.cam?{deviceId:{exact:pref.cam}}:{facingMode:'user',width:{ideal:960}}});
+   const stream=await navigator.mediaDevices.getUserMedia({video:{...(pref.cam?{deviceId:{exact:pref.cam}}:{facingMode:'user'}),width:{ideal:960},height:{ideal:540},frameRate:{ideal:24,max:30}}});
    if(V!==call){stream.getTracks().forEach(t=>t.stop());return}
    call.cam=stream;
    for(const t of stream.getTracks()){
@@ -123,13 +123,14 @@ async function toggleCamera(){
 }
 function stopNative(){
  if(nativePhase!=='stopped')nativeBridgeSend('share-stop',V?.cid);
- nativeShareActive=false;nativePhase='stopped';nativeMessage='';if(V)ctl()
+ nativeShareActive=false;nativePhase='stopped';nativeMessage='';if(V){ctl();retune()}
 }
 function stopDisplay(){
  if(!V?.scr)return;
  const s=V.scr;V.scr=null;
  for(const track of s.getTracks()){track.onended=null;rmTr(track);track.stop()}
  const d=$('.tile[data-s="scr"]');
+ if(d&&document.pictureInPictureElement===d.querySelector('video'))document.exitPictureInPicture().catch(()=>{});
  if(d&&document.fullscreenElement===d)document.exitFullscreen().catch(()=>{});
  d?.remove();sendMediaState();ctl()
 }
@@ -137,12 +138,10 @@ function chooseDisplay(){
  const call=V;
  if(!call||call.picking||call.reconnecting)return;
  const android=nativeBridge();
- const modes=android?[['economy','Econômico','Até 800 px no lado maior • 8 fps'],['balanced','Equilibrado','Até 1280 px no lado maior • 15 fps']]:
- [['economy','Econômico','480p • 15 fps'],['balanced','Equilibrado','720p • 30 fps'],['detail','Detalhado','1080p • 30 fps']];
- const saved=android?pref.mobileShare:({480:'economy',720:'balanced',1080:'detail'}[pref.q]);
- const current=modes.some(x=>x[0]===saved)?saved:android?'economy':'balanced';
+ const modes=qualityChoices(android);
+ const current=selectedMode(android);
  modal('Transmitir tela',`<p class="muted">Sala · ${esc(call.name)}</p>
- <div class="quality-choices">${modes.map(([id,title,detail])=>`<label><input type="radio" name="quality" value="${id}" ${id===current?'checked':''}><span>${title}<small>${detail}</small></span></label>`).join('')}</div>
+ ${qualityRadios(modes,current)}
  <p class="muted">Todos que entrarem na sala poderão assistir. Feche informações privadas antes de iniciar. O som do aparelho não será enviado.</p>`,
  ()=>{
   if(V!==call||call.picking)return;
@@ -151,16 +150,17 @@ function chooseDisplay(){
    pref.mobileShare=q;applyPref();nativePhase='permission';nativeMessage='Aguardando autorização do Android…';ctl();
    if(!nativeBridgeSend('share-start',call.cid,q))stopNative();
   }else{
-   pref.q=({economy:480,balanced:720,detail:1080})[q];applyPref();startDisplay(call)
+   pref.shareMode=q;call.shareMode=q;pref.q=motion.config(q).height;applyPref();startDisplay(call)
   }
  },'Continuar')
 }
 async function startDisplay(call){
  call.picking=true;
  try{
-  const s=await navigator.mediaDevices.getDisplayMedia({video:{height:{ideal:pref.q,max:pref.q},frameRate:{max:pref.q===480?15:30}},audio:false});
+  const p=motion.config(modeFor(call)),fps=CAP.touch?Math.min(30,p.fps):p.fps;
+  const s=await navigator.mediaDevices.getDisplayMedia({video:{height:{ideal:p.height,max:p.height},frameRate:{ideal:fps,max:fps}},audio:false});
   if(V!==call||call.reconnecting){s.getTracks().forEach(t=>t.stop());return}
-  call.scr=s;s.getTracks().forEach(t=>addTr(s,t));
+  call.scr=s;const screenTrack=s.getVideoTracks()[0];try{screenTrack.contentHint=p.hint}catch{};s.getTracks().forEach(t=>addTr(s,t));
   tile('scr',s,'Tela de '+S.me.display,true);
   s.getVideoTracks()[0].onended=()=>{if(V===call&&call.scr===s)stopDisplay()};
   sendMediaState();ctl()

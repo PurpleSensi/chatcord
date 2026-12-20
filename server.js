@@ -62,7 +62,7 @@ const R=[],route=(m,p,f)=>R.push([m,new RegExp('^'+p.replace(/:(\w+)/g,'(?<$1>[^
 const J=(res,c,o)=>{res.writeHead(c,{'content-type':'application/json'});res.end(JSON.stringify(o))};
 const body=r=>new Promise((res,rej)=>{const c=[];let n=0;const limit=r.url?.startsWith('/api/upload')?MAX_UPLOAD_BYTES:1024*1024;r.on('data',d=>{n+=d.length;if(n>limit){rej({c:413,m:`Arquivo muito grande: limite de ${MAX_UPLOAD_MB} MB`});r.destroy()}else c.push(d)});r.on('end',()=>res(Buffer.concat(c)));r.on('error',rej)});
 route('GET','/api/upload-config',()=>({maxBytes:MAX_UPLOAD_BYTES,maxMB:MAX_UPLOAD_MB,storage:process.env.DATABASE_URL?'postgres':'local',note:'Anexos sem limite exigem armazenamento de objetos e cotas de provedor.'}));
-route('GET','/api/build',()=>({version:'21.0',androidScreenShareProtocol:3,uploadMaxBytes:MAX_UPLOAD_BYTES}));
+route('GET','/api/build',()=>({version:'22.0',androidScreenShareProtocol:3,uploadMaxBytes:MAX_UPLOAD_BYTES}));
 const tries=new Map();
 const testMail=()=>process.env.NODE_ENV==='test'&&!!process.env.MAIL_TEST_SINK;
 const emailReady=()=>testMail()||mailProviderReady();

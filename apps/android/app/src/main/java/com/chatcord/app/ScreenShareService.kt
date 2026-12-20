@@ -28,7 +28,12 @@ class ScreenShareService : Service() {
     private val closing = AtomicBoolean()
     private var receiver: Messenger? = null
     private val commands = Messenger(Handler(Looper.getMainLooper()) {
-        if (it.sendingUid == android.os.Process.myUid()) stop("Transmissão encerrada.")
+        if (it.sendingUid == android.os.Process.myUid()) {
+            if (it.what==1) {
+                val next=StreamQuality.parse(it.data.getString("quality").orEmpty())
+                enqueue { changeQuality(next) }
+            } else stop("Transmissão encerrada.")
+        }
         true
     })
     private val died = IBinder.DeathRecipient { stop("Chamada encerrada.") }
@@ -38,6 +43,7 @@ class ScreenShareService : Service() {
     private var me = -1
     private var modern = false
     private var joined = false
+    private var quality = StreamQuality.AUTO
     private var firstFrame = false
     private val httpClient = lazy { OkHttpClient.Builder().connectTimeout(12, TimeUnit.SECONDS)
         .readTimeout(18,TimeUnit.SECONDS).followRedirects(false).build() }
@@ -91,7 +97,7 @@ class ScreenShareService : Service() {
             channel = intent.getIntExtra("channel",0)
             owner = intent.getStringExtra("parent").orEmpty()
             val cookie = intent.getStringExtra("session").orEmpty()
-            val economy = intent.getBooleanExtra("economy",true)
+            quality = StreamQuality.parse(intent.getStringExtra("quality") ?: if (intent.getBooleanExtra("economy",true)) "economy" else "balanced")
             require(channel > 0 && cookie.matches(Regex("s=[a-f0-9]{64}")))
             report("starting","Preparando a captura…")
             worker.postDelayed({ if (!joined && !closing.get()) stop("A sala demorou para responder. Tente novamente.") },45000)
@@ -109,12 +115,13 @@ class ScreenShareService : Service() {
                 source = video
                 track = f.createVideoTrack("video-" + stream,video)
                 if (closing.get()) return@enqueue
-                val frames = ProjectionFrames(this,worker,video.capturerObserver,economy,{
+                val frames = ProjectionFrames(this,worker,video.capturerObserver,quality,{
                     firstFrame = true
                     status()
                 },::stop)
                 capture = frames
                 frames.start(grant)
+                worker.postDelayed(qualityTick,4000L)
                 // HTTP work is asynchronous so a slow TURN provider never blocks Stop.
                 fetch("/api/build",cookie) { build ->
                     val protocol = build.optInt("androidScreenShareProtocol")
@@ -186,7 +193,7 @@ class ScreenShareService : Service() {
                 status()
             }
             "vpeer" -> if (joined && m.optInt("cid") == channel) { addPeer(m); status() }
-            "vleave" -> { peers.remove(m.optString("id"))?.dispose(); status() }
+            "vleave" -> { peers.remove(m.optString("id"))?.dispose(); peers.values.forEach { it.tune() }; status() }
             "sig" -> peers[m.optString("from")]?.receive(m.optJSONObject("data") ?: return)
             "err","vend" -> stop(m.optString("m","Você saiu da sala."))
         }
@@ -197,16 +204,32 @@ class ScreenShareService : Service() {
         val peer = Peer(id)
         peers[id] = peer
         peer.start()
+        peers.values.forEach { it.tune() }
     }
     private fun status() {
         if (closing.get() || !firstFrame) return
         val count = peers.values.count { it.connected }
         when {
-            count > 0 -> report("live","Tela conectada a $count " + if (count == 1) "participante." else "participantes.")
+            count > 0 -> report("live","Tela conectada a $count " + (if (count == 1) "participante" else "participantes") + " • " + quality.wire)
             !joined -> report("connecting","Captura pronta. Conectando à sala…")
             peers.isEmpty() -> report("waiting","Captura ativa. Aguardando participantes.")
             else -> report("connecting","Conectando a tela aos participantes…")
         }
+    }
+
+    private val qualityTick=object: Runnable {
+        override fun run() {
+            if (closing.get()) return
+            peers.values.toList().forEach { it.measure() }
+            worker.postDelayed(this,4000L)
+        }
+    }
+    private fun changeQuality(next: StreamQuality) {
+        if(quality==next || closing.get())return
+        quality=next
+        capture?.changeQuality(next)
+        peers.values.forEach { it.resetQuality() }
+        status()
     }
 
     // Only this worker touches peer objects. No WebRTC method is called from its own callback.
@@ -218,6 +241,10 @@ class ScreenShareService : Service() {
         private var sending = false
         private var busy = false
         private var retried = false
+        private var sender: RtpSender? = null
+        private val adaptation = QualityAdaptation()
+        private var lastTune = ""
+        private var measuring = false
         private var retryWaits = 0
         var connected = false
         private fun current(action: () -> Unit) = enqueue { if (peers[id] === this) action() }
@@ -239,8 +266,9 @@ class ScreenShareService : Service() {
         private fun attach() {
             if (sending) return
             sending = true
-            pc.addTransceiver(checkNotNull(track),RtpTransceiver.RtpTransceiverInit(
-                RtpTransceiver.RtpTransceiverDirection.SEND_ONLY,listOf(stream)))
+            sender=pc.addTransceiver(checkNotNull(track),RtpTransceiver.RtpTransceiverInit(
+                RtpTransceiver.RtpTransceiverDirection.SEND_ONLY,listOf(stream)))?.sender
+            tune()
             describe(true)
         }
         private fun describe(offer: Boolean) {
@@ -278,8 +306,55 @@ class ScreenShareService : Service() {
                 pending.forEach { pc.addIceCandidate(it) }
                 pending.clear()
                 busy = false
-                if (type == SessionDescription.Type.OFFER) describe(false) else drainDescriptions()
+                if (type == SessionDescription.Type.OFFER) describe(false) else { tune(); drainDescriptions() }
             }), SessionDescription(type,obj.getString("sdp")))
+        }
+        fun resetQuality(){ adaptation.reset(); lastTune=""; tune() }
+        fun tune() {
+            val out=sender ?: return
+            if(closing.get())return
+            val cap=quality.budget(peers.size)
+            val max=(cap*adaptation.factor()).toInt().coerceAtLeast(120_000)
+            val fps=when(adaptation.level){3->minOf(quality.fps,12);2->minOf(quality.fps,20);else->quality.fps}
+            val scale=if(adaptation.level>=2) 1.5 else 1.0
+            val key="$max:$fps:$scale:${quality.wire}"
+            if(lastTune==key)return
+            runCatching {
+                val params=out.parameters
+                if(params.encodings.isEmpty())return@runCatching
+                params.encodings.forEach { e ->
+                    e.maxBitrateBps=max
+                    e.maxFramerate=fps
+                    e.scaleResolutionDownBy=scale
+                }
+                params.degradationPreference=if(quality==StreamQuality.DETAIL)
+                    RtpParameters.DegradationPreference.MAINTAIN_RESOLUTION
+                else RtpParameters.DegradationPreference.MAINTAIN_FRAMERATE
+                if(out.setParameters(params))lastTune=key
+            }.onFailure { Log.w(TAG,"QUALITY_PARAMETERS_UNAVAILABLE") }
+        }
+        fun measure(){
+            if(!connected || measuring || closing.get())return
+            measuring=true
+            runCatching {
+                pc.getStats { report -> current {
+                    measuring=false
+                    val stats=report.statsMap
+                    val transport=stats.values.firstOrNull { it.type=="transport" }
+                    val selected=transport?.members?.get("selectedCandidatePairId") as? String
+                    val pair=selected?.let { stats[it] } ?: stats.values.firstOrNull {
+                        it.type=="candidate-pair" && it.members["state"]=="succeeded" && it.members["nominated"]==true
+                    }
+                    fun number(map: Map<String,Any>?,key: String)=(map?.get(key) as? Number)?.toDouble()
+                    val remote=stats.values.filter { it.type=="remote-inbound-rtp" }
+                    val loss=remote.mapNotNull { number(it.members,"fractionLost") }.maxOrNull()
+                    val rtt=remote.mapNotNull { number(it.members,"roundTripTime") }.maxOrNull()
+                        ?:number(pair?.members,"currentRoundTripTime")
+                    val available=number(pair?.members,"availableOutgoingBitrate")
+                    adaptation.update(loss,rtt,available,quality.budget(peers.size))
+                    tune()
+                } }
+            }.onFailure { measuring=false }
         }
         private fun drainDescriptions() {
             while (!busy && descriptions.isNotEmpty()) receive(descriptions.removeAt(0))
@@ -311,6 +386,7 @@ class ScreenShareService : Service() {
         override fun onConnectionChange(state: PeerConnection.PeerConnectionState?) = current {
             Log.i(TAG,"peer_state=$state")
             connected = state == PeerConnection.PeerConnectionState.CONNECTED
+            if(connected){retried=false;retryWaits=0;tune()}
             if (state == PeerConnection.PeerConnectionState.FAILED) retry() else status()
         }
         override fun onIceCandidate(candidate: IceCandidate?) = current {
@@ -343,6 +419,7 @@ class ScreenShareService : Service() {
     }
     private fun stop(detail: String) {
         if (!closing.compareAndSet(false,true)) return
+        worker.removeCallbacks(qualityTick)
         if (httpClient.isInitialized()) client.dispatcher.cancelAll()
         worker.post {
             capture?.close()

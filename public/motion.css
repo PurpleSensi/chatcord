@@ -1,0 +1,28 @@
+#voice .view-actions #stream-settings{width:36px;min-width:36px;height:36px;display:grid;place-items:center;border-radius:10px;color:var(--hi);background:var(--bg2);border:1px solid var(--ln)}
+#voice .view-actions #stream-settings:hover{background:var(--bg3)}
+#connection[data-net="Boa"]{color:var(--gr)}
+#connection[data-net="Regular"]{color:#e6b565}
+#connection[data-net="Instável"]{color:var(--rd)}
+#motion-stats{max-height:240px;overflow:auto}
+#motion-stats article{border:1px solid var(--ln);border-radius:12px;padding:10px;margin:8px 0;background:var(--bg1)}
+#motion-stats h4{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px}
+.net-pill{font-size:11px;color:var(--hi);font-weight:600}
+.motion-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.motion-metrics span{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--mu)}
+.motion-metrics b{color:var(--tx);font-size:13px}
+#voice .tile:not(.video-active) [data-pip]{display:none}
+#voice .tile [data-pip]{min-width:32px}
+#voice .tile-tools{flex-wrap:wrap}
+@media(max-width:430px){
+ #voice .voice-head{flex-wrap:wrap;align-items:center;gap:6px}
+ #voice .view-actions{gap:5px;margin-left:auto}
+ #voice .view-actions #stream-settings{height:32px;width:32px;min-width:32px}
+ #voice .voice-head .call-help{font-size:11px}
+}
+#ptt-hold{min-height:42px;border:1px solid var(--ln);background:var(--bg3);color:var(--tx);padding:9px 16px;margin:5px auto;border-radius:12px;font-weight:650;touch-action:none;user-select:none;cursor:pointer}
+#ptt-hold[aria-pressed=true]{background:var(--gr);color:var(--bg0)}
+#ptt-hold:disabled{opacity:.6;cursor:not-allowed}
+.hide-own-preview #tiles .tile:not([data-p]).video-active video{visibility:hidden}
+.hide-own-preview #tiles .tile:not([data-p]).video-active .media-empty{display:flex!important;visibility:visible!important}
+.hide-own-preview #tiles .tile:not([data-p]).video-active .media-empty small{font-size:0}
+.hide-own-preview #tiles .tile:not([data-p]).video-active .media-empty small:after{content:"Prévia oculta";font-size:12px}

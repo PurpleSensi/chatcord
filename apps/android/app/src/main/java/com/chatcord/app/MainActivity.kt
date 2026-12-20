@@ -39,7 +39,7 @@ class MainActivity : Activity() {
     private var launching = false
     private var remote: Messenger? = null
     private var death: IBinder.DeathRecipient? = null
-    private var economy = true
+    private var quality = StreamQuality.AUTO
     private var owner = ""
     private var destroyed = false
     private var cancelled = false
@@ -82,6 +82,17 @@ class MainActivity : Activity() {
                     when (event.optString("type")) {
                         "share-start" -> startScreenShare(event)
                         "share-stop" -> stopScreenShare()
+                        "share-quality" -> {
+                            val next=StreamQuality.parse(event.optString("quality"))
+                            if(remote!=null && lastPhase in listOf("live","connecting","waiting","starting")) {
+                                runCatching {
+                                    remote?.send(Message.obtain().apply {
+                                        what=1
+                                        data=Bundle().apply { putString("quality",next.wire) }
+                                    })
+                                }
+                            }
+                        }
                         "message-alert" -> sendMessageNotification(
                             event.optString("title", "Nova mensagem"), event.optString("body", "Você recebeu uma mensagem"))
                     }
@@ -101,6 +112,7 @@ class MainActivity : Activity() {
                 // Apply only to our own origin. Other frames and external websites are unaffected.
                 view.evaluateJavascript("""
                     (function(){
+                      window.ChatcordNativeVersion=22;
                       if(document.getElementById('chatcord-screen-fit-161')) return;
                       var style=document.createElement('style');
                       style.id='chatcord-screen-fit-161';
@@ -178,7 +190,7 @@ class MainActivity : Activity() {
         if (channel <= 0) { updateScreenState("stopped","Entre primeiro em uma sala de voz."); return }
         requestedChannel = channel
         owner = event.optString("parent")
-        economy = event.optString("quality","economy") != "balanced"
+        quality = StreamQuality.parse(event.optString("quality","auto"))
         cancelled = false
         try {
             updateScreenState("permission","Aguardando sua autorização.")
@@ -225,7 +237,7 @@ class MainActivity : Activity() {
         events = listener
         val service = Intent(this,ScreenShareService::class.java).setAction(ScreenShareService.START)
             .putExtra("channel",channel).putExtra("capture",consent).putExtra("receiver",listener)
-            .putExtra("session",token).putExtra("economy",economy).putExtra("parent",owner)
+            .putExtra("session",token).putExtra("quality",quality.wire).putExtra("economy",quality == StreamQuality.ECONOMY).putExtra("parent",owner)
         try {
             checkNotNull(startForegroundService(service))
             handler.postDelayed({

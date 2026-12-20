@@ -18,13 +18,15 @@ import org.webrtc.CapturerObserver
 import org.webrtc.JavaI420Buffer
 import org.webrtc.VideoFrame
 import org.webrtc.YuvHelper
+import java.nio.ByteBuffer
+import java.util.ArrayDeque
 
 /** All callbacks and all ownership transfers run on the same worker looper. */
 internal class ProjectionFrames(
     private val context: Context,
     private val worker: Handler,
     private val observer: CapturerObserver,
-    private val economy: Boolean,
+    private var quality: StreamQuality,
     private val firstFrame: () -> Unit,
     private val end: (String) -> Unit
 ) {
@@ -36,6 +38,9 @@ internal class ProjectionFrames(
     private var received = false
     private var last: JavaI420Buffer? = null
     private var lastAt = 0L
+    private var sourceWidth = 0
+    private var sourceHeight = 0
+    private var pool: FramePool? = null
     private val dpi get() = context.resources.configuration.densityDpi.coerceAtLeast(1)
     private val callback = object : MediaProjection.Callback() {
         override fun onStop() { if (!closed) end("O Android encerrou o compartilhamento.") }
@@ -53,8 +58,8 @@ internal class ProjectionFrames(
     }
     private fun size(w: Int, h: Int): Pair<Int, Int> {
         require(w > 0 && h > 0)
-        val scale = minOf(1.0, (if (economy) 800.0 else 1280.0) / maxOf(w,h),
-            (if (economy) 448.0 else 720.0) / minOf(w,h))
+        val scale = minOf(1.0, quality.longSide.toDouble() / maxOf(w,h),
+            quality.shortSide.toDouble() / minOf(w,h))
         fun even(n: Int) = ((n * scale).toInt() and -2).coerceAtLeast(2)
         return even(w) to even(h)
     }
@@ -68,10 +73,14 @@ internal class ProjectionFrames(
         projection = session
         session.registerCallback(callback,worker)
         val dm = context.resources.displayMetrics
-        val (w,h) = if (Build.VERSION.SDK_INT >= 30) {
+        val dimensions = if (Build.VERSION.SDK_INT >= 30) {
             val bounds = context.getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds
-            size(bounds.width(),bounds.height())
-        } else size(dm.widthPixels,dm.heightPixels)
+            bounds.width() to bounds.height()
+        } else dm.widthPixels to dm.heightPixels
+        sourceWidth=dimensions.first
+        sourceHeight=dimensions.second
+        val (w,h) = size(sourceWidth,sourceHeight)
+        pool=FramePool(w,h)
         val input = target(w,h)
         reader = input
         display = checkNotNull(session.createVirtualDisplay("Chatcord",w,h,dpi,
@@ -87,10 +96,16 @@ internal class ProjectionFrames(
             resize(dm.widthPixels,dm.heightPixels)
         }
     }
+    fun changeQuality(next: StreamQuality) {
+        if (closed || quality==next) return
+        quality=next
+        if(sourceWidth>0 && sourceHeight>0) resize(sourceWidth,sourceHeight)
+    }
     private fun resize(width: Int,height: Int) {
         val vd = display ?: return
         val old = reader ?: return
         if (closed || width <= 0 || height <= 0) return
+        sourceWidth=width;sourceHeight=height
         try {
             val (w,h) = size(width,height)
             if (w == old.width && h == old.height) return
@@ -103,6 +118,7 @@ internal class ProjectionFrames(
             old.close()
             last?.release()
             last = null
+            pool = FramePool(w,h)
             lastAt = 0L
         } catch (ex: Throwable) { fail(ex) }
     }
@@ -110,7 +126,7 @@ internal class ProjectionFrames(
         try {
             input.acquireLatestImage()?.use { image ->
                 val now = SystemClock.elapsedRealtime()
-                if (last != null && now - lastAt < (if (economy) 120L else 66L)) return
+                if (last != null && now - lastAt < (1000L / quality.fps)) return
                 val plane = image.planes.first()
                 val w = input.width
                 val h = input.height
@@ -118,7 +134,9 @@ internal class ProjectionFrames(
                 check(image.width == w && image.height == h && plane.pixelStride == 4 &&
                     src.isDirect && plane.rowStride >= w*4 &&
                     src.remaining().toLong() >= (h-1L)*plane.rowStride + 4L*w)
-                val buf = JavaI420Buffer.allocate(w,h)
+                // Bounded, reusable direct planes. Never overwrite a frame retained by WebRTC.
+                // Under encoder pressure, drop the stale input rather than grow an unbounded queue.
+                val buf = pool?.acquire() ?: return
                 try {
                     // Android RGBA bytes correspond to libyuv ABGR on little-endian CPUs.
                     YuvHelper.ABGRToI420(src.slice(),plane.rowStride,buf.dataY,buf.strideY,
@@ -155,5 +173,25 @@ internal class ProjectionFrames(
         reader = null
         display = null
         last = null
+        pool = null
+    }
+    private class FramePool(private val w: Int, private val h: Int) {
+        private class Planes(w: Int,h: Int) {
+            val y: ByteBuffer = ByteBuffer.allocateDirect(w*h)
+            val u: ByteBuffer = ByteBuffer.allocateDirect(w*h/4)
+            val v: ByteBuffer = ByteBuffer.allocateDirect(w*h/4)
+        }
+        private val free=ArrayDeque<Planes>()
+        private var allocated=0
+        @Synchronized fun acquire(): JavaI420Buffer? {
+            val p = if (free.isNotEmpty()) free.removeFirst() else {
+                if (allocated >= 4) return null
+                allocated++
+                Planes(w,h)
+            }
+            p.y.clear();p.u.clear();p.v.clear()
+            return JavaI420Buffer.wrap(w,h,p.y,w,p.u,w/2,p.v,w/2) { recycle(p) }
+        }
+        @Synchronized private fun recycle(p: Planes) { free.addLast(p) }
     }
 }

@@ -1,4 +1,5 @@
 import http from 'node:http';import fs from 'node:fs';import path from 'node:path';import crypto from 'node:crypto';
+import {makeTurnConfig} from './turn-config.js';
 import {mailProviderReady,sendMail} from './mail-provider.js';import {PostgresSync} from './postgres.js';import {DatabaseSync} from 'node:sqlite';import {WebSocketServer} from 'ws';import zlib from 'node:zlib';
 const PORT=process.env.PORT||3000,ROOT=process.cwd(),BASE=process.env.BASE_URL||process.env.RENDER_EXTERNAL_URL||'http://localhost:'+PORT;
 const DATA=path.resolve(process.env.DATA_DIR||ROOT),UP=path.join(DATA,'uploads');
@@ -60,9 +61,17 @@ const srv=id=>({...one('select * from servers where id=?',id),channels:q('select
 const chan=id=>one('select * from channels where id=?',id)||ERR('Canal não encontrado',404);
 const R=[],route=(m,p,f)=>R.push([m,new RegExp('^'+p.replace(/:(\w+)/g,'(?<$1>[^/]+)')+'$'),f]);
 const J=(res,c,o)=>{res.writeHead(c,{'content-type':'application/json'});res.end(JSON.stringify(o))};
-const body=r=>new Promise((res,rej)=>{const c=[];let n=0;const limit=r.url?.startsWith('/api/upload')?MAX_UPLOAD_BYTES:1024*1024;r.on('data',d=>{n+=d.length;if(n>limit){rej({c:413,m:`Arquivo muito grande: limite de ${MAX_UPLOAD_MB} MB`});r.destroy()}else c.push(d)});r.on('end',()=>res(Buffer.concat(c)));r.on('error',rej)});
+// Bound in-flight payloads. Release the slot for all errors and disconnects.
+let uploadsInFlight=0, bodiesInFlight=0;
+async function body(r,isUpload){
+ const limit=isUpload?MAX_UPLOAD_BYTES:1024*1024;
+ if(Number(r.headers['content-length'])>limit){r.resume();ERR('Arquivo ou requisição muito grande',413)}
+ const chunks=[];let n=0;
+ for await(const chunk of r){n+=chunk.length;if(n>limit)ERR('Arquivo ou requisição muito grande',413);chunks.push(chunk)}
+ return Buffer.concat(chunks,n);
+}
 route('GET','/api/upload-config',()=>({maxBytes:MAX_UPLOAD_BYTES,maxMB:MAX_UPLOAD_MB,storage:process.env.DATABASE_URL?'postgres':'local',note:'Anexos sem limite exigem armazenamento de objetos e cotas de provedor.'}));
-route('GET','/api/build',()=>({version:'22.0',androidScreenShareProtocol:3,uploadMaxBytes:MAX_UPLOAD_BYTES}));
+route('GET','/api/build',()=>({version:'23.0',androidScreenShareProtocol:3,uploadMaxBytes:MAX_UPLOAD_BYTES}));
 const tries=new Map();
 const testMail=()=>process.env.NODE_ENV==='test'&&!!process.env.MAIL_TEST_SINK;
 const emailReady=()=>testMail()||mailProviderReady();
@@ -160,7 +169,7 @@ route('POST','/api/me/delete',({u,b,res})=>{need(u);if(!check(String(b.password|
  for(const t of ['members','bans','sessions','tokens','password_resets'])run(`delete from ${t} where uid=?`,u.id);run('delete from users where id=?',u.id);res.setHeader('set-cookie','s=; Max-Age=0; Path=/');return{ok:true}});
 route('GET','/api/users/:id',({u,p})=>{need(u);return pub(one('select * from users where id=?',+p.id))||ERR('Não encontrado',404)});
 const MAG=[['png',[0x89,0x50,0x4e,0x47]],['jpg',[0xff,0xd8,0xff]],['gif',[0x47,0x49,0x46,0x38]]],FILES=['pdf','txt','zip','docx','xlsx','pptx','mp3','wav','mp4','webm','csv'];
-route('POST','/api/upload',({u,req,raw})=>{need(u);rate(u.id,'up',20,6e4);if(!raw.length||raw.length>MAX_UPLOAD_BYTES)ERR(`Arquivo vazio ou maior que ${MAX_UPLOAD_MB} MB`);
+route('POST','/api/upload',async({u,req,raw})=>{need(u);rate(u.id,'up',20,6e4);if(!raw.length||raw.length>MAX_UPLOAD_BYTES)ERR(`Arquivo vazio ou maior que ${MAX_UPLOAD_MB} MB`);
  let name='arquivo';try{name=decodeURIComponent(String(req.headers['x-filename']||'arquivo'))}catch{}name=name.replace(/[^\w.\- ]/g,'_').slice(0,80);let ext=(name.split('.').pop()||'').toLowerCase();
  const mg=MAG.find(([,m])=>m.every((b,i)=>raw[i]===b))?.[0]||(raw.subarray(0,4).toString()==='RIFF'&&raw.subarray(8,12).toString()==='WEBP'?'webp':null),isImg=!!mg;
  if(isImg){if(raw.length>MAX_UPLOAD_BYTES)ERR(`Imagem maior que ${MAX_UPLOAD_MB} MB`);ext=mg}else if(!FILES.includes(ext))ERR('Tipo de arquivo não permitido');
@@ -169,7 +178,7 @@ route('POST','/api/upload',({u,req,raw})=>{need(u);rate(u.id,'up',20,6e4);if(!ra
  if(process.env.DATABASE_URL){
   const mime={png:'image/png',jpg:'image/jpeg',gif:'image/gif',webp:'image/webp',pdf:'application/pdf',mp4:'video/mp4',mp3:'audio/mpeg',wav:'audio/wav',webm:'video/webm'}[ext]||'application/octet-stream';
   run('insert into upload_meta(id,filename,mime,bytes,created) values(?,?,?,?,?)',n,name,mime,raw.length,now());
-  try{for(let off=0,seq=0;off<raw.length;off+=256*1024,seq++)run('insert into upload_parts(id,seq,data) values(?,?,?)',n,seq,raw.subarray(off,off+256*1024).toString('base64'))}
+  try{for(let off=0,seq=0;off<raw.length;off+=256*1024,seq++){run('insert into upload_parts(id,seq,data) values(?,?,?)',n,seq,raw.subarray(off,off+256*1024).toString('base64'));await new Promise(r=>setImmediate(r))}}
   catch(e){run('delete from upload_parts where id=?',n);run('delete from upload_meta where id=?',n);throw e}
  }else fs.writeFileSync(path.join(UP,n),raw);
  return{url:'/uploads/'+n,name,img:isImg}});
@@ -252,32 +261,10 @@ function saveMessage(uid,m){rate(uid,'msg',8,1e4);const c=chan(m.cid);if(!roleOf
  const item=one(MSG+' where m.id=?',id);const out={...item,premium:premium(item),premium_until:undefined,reactions:[]};push(c.sid,{t:'msg',m:out});return out;
 }
 route('POST','/api/channels/:id/messages',({u,p,b})=>saveMessage(need(u).id,{...b,cid:+p.id}));
-// Authenticated WebRTC configuration. Never send long-lived TURN secrets to clients.
-const defaultIce=[{urls:'stun:stun.cloudflare.com:3478'},{urls:'stun:stun.l.google.com:19302'}];
-const isTurnEntry=x=>{const a=Array.isArray(x?.urls)?x.urls:[x?.urls];return a.some(y=>typeof y==='string'&&/^turns?:/i.test(y))&&typeof x?.username==='string'&&typeof x?.credential==='string'};
-function fallbackIce(){let custom=null;try{const raw=JSON.parse(process.env.ICE_SERVERS||'null');if(Array.isArray(raw)&&raw.length&&raw.length<=8&&raw.every(x=>x&&typeof x==='object'&&(typeof x.urls==='string'||Array.isArray(x.urls))))custom=raw}catch{console.warn('[TURN] ICE_SERVERS format invalid')}
- return custom?{ice:custom,turn:custom.some(isTurnEntry),source:'ICE_SERVERS'}:{ice:defaultIce,turn:false,source:'STUN'};
-}
-route('GET','/api/config',async({u})=>{
- need(u);rate(u.id,'ice',15,6e4);
- const keyId=(process.env.TURN_KEY_ID||'').trim(), keySecret=(process.env.TURN_KEY_API_TOKEN||'').trim();
- const backup=fallbackIce();
- if(Boolean(keyId)!==Boolean(keySecret))return {...backup,errorCode:'TURN_INCOMPLETE',warning:'TURN incompleto: configure UID e Secret da mesma chave TURN no Render.'};
- if(keyId&&keySecret){
-  // Cloudflare TURN keys are independent from Serverless SFU App IDs.
-  if(!/^[a-f0-9]{32}$/i.test(keyId))return {...backup,errorCode:'TURN_INVALID_ID',warning:'TURN_KEY_ID deve conter o UID de 32 caracteres hexadecimais da chave TURN; não use o App ID do SFU.'};
-  try{
-   const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),8000);
-   let response;
-   try{response=await fetch('https://rtc.live.cloudflare.com/v1/turn/keys/'+encodeURIComponent(keyId)+'/credentials/generate-ice-servers',{
-    method:'POST',headers:{Authorization:'Bearer '+keySecret,'Content-Type':'application/json'},body:JSON.stringify({ttl:3600}),signal:controller.signal});}finally{clearTimeout(timer)}
-   if(!response.ok){console.warn('[TURN] Cloudflare credential request returned HTTP',response.status);return {...backup,errorCode:'TURN_HTTP_'+response.status,warning:response.status===404?'Cloudflare TURN HTTP 404: a chave TURN (UID) informada não foi encontrada. Confira a chave em Realtime > TURN Server.':response.status===401||response.status===403?'Cloudflare TURN: acesso negado. Confira o Secret correspondente à chave TURN.':'Cloudflare TURN respondeu HTTP '+response.status+'. Confira a chave e tente novamente.'}}
-   const data=await response.json();
-   if(!Array.isArray(data.iceServers)||!data.iceServers.some(isTurnEntry)){console.warn('[TURN] Invalid provider ICE configuration');return {...backup,errorCode:'TURN_INVALID_RESPONSE',warning:'A Cloudflare não retornou servidores TURN completos.'}}
-   return{ice:data.iceServers,turn:true,source:'Cloudflare',ttl:3600};
-  }catch(e){console.warn('[TURN] Connection error:',e?.name||'unknown');return {...backup,errorCode:'TURN_NETWORK',warning:'Não foi possível consultar o provedor TURN. Confira a rede e o Render.'}}
- }
- return {...backup,errorCode:backup.turn?null:'TURN_NOT_CONFIGURED',warning:backup.turn?'':'Sem servidor TURN. Configure TURN_KEY_ID e TURN_KEY_API_TOKEN no Render.'};
+// Only authenticated clients can obtain short-lived TURN credentials.
+const turnConfig=makeTurnConfig();
+route('GET','/api/config',async({u,res})=>{
+ need(u);rate(u.id,'ice',15,6e4);res.setHeader('cache-control','no-store');return turnConfig(u.id);
 });
 route('GET','/api/servers/:id/voice',({u,p})=>{need(u);if(!roleOf(u.id,+p.id))ERR('Sem acesso',403);return occOf(+p.id)});
 // ---- http
@@ -293,7 +280,7 @@ function serve(req,res,p){
  if(isUpload&&process.env.DATABASE_URL){
   const id=relative; if(!/^[a-f0-9]{24}\.[a-z0-9]{2,6}$/.test(id)){res.writeHead(404);return res.end('404')}
   const meta=one('select * from upload_meta where id=?',id);if(!meta){res.writeHead(404);return res.end('404')}
-  const parts=()=>q('select data,seq from upload_parts where id=? and seq>=? order by seq limit 8',id,offset);let offset=0;
+  const parts=()=>q('select data,seq from upload_parts where id=? and seq>=? order by seq limit 2',id,offset);let offset=0;
   const h={'content-type':meta.mime,'x-content-type-options':'nosniff','cache-control':'private, max-age=86400','content-disposition':/^image\//.test(meta.mime)?'inline':'attachment; filename="'+String(meta.filename||'arquivo').replace(/["\\\r\n]/g,'_')+'"'};
   res.writeHead(200,{...h,'content-length':meta.bytes});
   let bytes=0;
@@ -319,16 +306,36 @@ function serve(req,res,p){
  if(up&&!IMG.has(e))h['content-disposition']='attachment';
  if(!up&&/gzip/.test(req.headers['accept-encoding']||'')&&['.html','.js','.css','.svg'].includes(e)){const k=f+fs.statSync(f).mtimeMs;if(!gz.has(k))gz.set(k,zlib.gzipSync(fs.readFileSync(f)));h['content-encoding']='gzip';res.writeHead(200,h);return res.end(gz.get(k))}
  res.writeHead(200,h);fs.createReadStream(f).pipe(res)}
-const server=http.createServer(async(req,res)=>{const url=new URL(req.url,'http://x');
- if(!url.pathname.startsWith('/api/')){try{return serve(req,res,decodeURIComponent(url.pathname))}catch{if(!res.headersSent)res.writeHead(400);return res.end()}}
- try{rate(IP(req),'api',400,6e4);for(const [m,re,f] of R){if(m!==req.method)continue;const g=re.exec(url.pathname);if(!g)continue;
-  if(m!=='GET'&&req.headers.origin&&new URL(req.headers.origin).host!==req.headers.host)ERR('Origem inválida',403);
-  const raw=await body(req);let b={};if(url.pathname!=='/api/upload'&&raw.length)try{b=JSON.parse(raw)}catch{ERR('JSON inválido')}
-  const out=await f({req,res,u:auth(req),p:g.groups||{},b,raw,url});if(out!==undefined)J(res,200,out);return}
-  J(res,404,{error:'Não encontrado'})}catch(e){J(res,e.c||500,{error:e.m||'Erro interno'});if(!e.c)console.error(e)}});
+const server=http.createServer(async(req,res)=>{
+ let uploadSlot=false,bodySlot=false;
+ try {
+  const url=new URL(req.url,'http://x');
+  if(!url.pathname.startsWith('/api/')){try{return serve(req,res,decodeURIComponent(url.pathname))}catch{if(!res.headersSent)res.writeHead(400);return res.end()}}
+  rate(IP(req),'api',400,6e4);
+  res.setHeader('cache-control','no-store');
+  for(const [m,re,f] of R){if(m!==req.method)continue;const g=re.exec(url.pathname);if(!g)continue;
+   if(m!=='GET'&&req.headers.origin&&new URL(req.headers.origin).host!==req.headers.host)ERR('Origem inválida',403);
+   const upload=url.pathname==='/api/upload'&&m==='POST';
+   const u=auth(req);
+   if(upload){need(u);if(uploadsInFlight>=1){res.setHeader('retry-after','3');ERR('Outro envio em andamento. Tente novamente em instantes.',503)}uploadsInFlight++;uploadSlot=true}
+   else if(m!=='GET'){if(bodiesInFlight>=8){res.setHeader('retry-after','2');ERR('Servidor ocupado. Tente novamente em instantes.',503)}bodiesInFlight++;bodySlot=true}
+   if(m==='GET'&&(Number(req.headers['content-length'])>0||req.headers['transfer-encoding'])){req.resume();ERR('GET não aceita corpo',400)}
+   const raw=m==='GET'?Buffer.alloc(0):await body(req,upload);let b={};if(!upload&&raw.length)try{b=JSON.parse(raw)}catch{ERR('JSON inválido')}
+   const out=await f({req,res,u,p:g.groups||{},b,raw,url});if(out!==undefined&&!res.destroyed)J(res,200,out);return
+  }
+  if(!res.destroyed)J(res,404,{error:'Não encontrado'});
+ }catch(e){
+  if(!req.complete&&!req.destroyed)req.resume();
+  if(!res.headersSent&&!res.destroyed)J(res,e.c||500,{error:e.m||'Erro interno'});
+  else if(!res.destroyed)res.destroy();
+  if(!e.c&&e.code!=='ECONNRESET')console.error(e)
+ }finally{if(uploadSlot)uploadsInFlight--;if(bodySlot)bodiesInFlight--}
+});
+server.requestTimeout=120000;
+server.headersTimeout=15000;
 // ---- WebSocket (mensagens em tempo real e sinalização WebRTC)
 const wss=new WebSocketServer({noServer:true,maxPayload:64*1024}),socks=new Map();
-const send=(ws,o)=>ws.readyState===1&&ws.send(JSON.stringify(o));
+const send=(ws,o)=>{if(ws.readyState!==1)return;if(ws.bufferedAmount>512*1024){ws.terminate();return}ws.send(JSON.stringify(o),e=>{if(e&&ws.readyState!==3)ws.terminate()})};
 function push(sid,o){const ids=new Set(q('select uid from members where sid=?',sid).map(r=>r.uid));for(const w of socks.values())if(!w.screenOnly&&ids.has(w.u.id))send(w,o)}
 const pres=uid=>{for(const r of q('select sid from members where uid=?',uid))push(r.sid,{t:'pres'})};
 // A screen transport is a child of a particular signed-in voice connection.
@@ -385,9 +392,18 @@ setInterval(()=>{
   w.alive=false;w.ping();
  }
 },30000).unref();
-server.on('upgrade',(req,sock,head)=>{const u=auth(req);if(!u||new URL(req.url,'http://x').pathname!=='/ws'||(req.headers.origin&&req.headers.origin!==BASE&&new URL(req.headers.origin).host!==req.headers.host)){sock.destroy();return}
- wss.handleUpgrade(req,sock,head,ws=>{ws.u=u;ws.alive=true;ws.on('pong',()=>ws.alive=true);ws.id=crypto.randomBytes(6).toString('hex');socks.set(ws.id,ws);send(ws,{t:'hello',id:ws.id});pres(u.id);
-  ws.on('message',d=>{try{onMsg(ws,JSON.parse(d))}catch(e){if(e&&e.m)send(ws,{t:'err',m:e.m})}});ws.on('close',()=>{leaveV(ws);socks.delete(ws.id);pres(ws.u.id)})})});
+server.on('upgrade',(req,sock,head)=>{
+ sock.on('error',()=>sock.destroy());
+ try{
+  const u=auth(req);if(!u||new URL(req.url,'http://x').pathname!=='/ws'||(req.headers.origin&&req.headers.origin!==BASE&&new URL(req.headers.origin).host!==req.headers.host)){sock.destroy();return}
+  wss.handleUpgrade(req,sock,head,ws=>{
+   ws.u=u;ws.alive=true;ws.on('error',()=>ws.terminate());ws.on('pong',()=>ws.alive=true);ws.id=crypto.randomBytes(6).toString('hex');socks.set(ws.id,ws);
+   ws.on('message',d=>{try{onMsg(ws,JSON.parse(d))}catch(e){if(e&&e.m)send(ws,{t:'err',m:e.m})}});
+   ws.on('close',()=>{try{leaveV(ws)}catch(e){console.warn('[WS] Erro ao atualizar sala:',e.message||'indisponível')}finally{socks.delete(ws.id)}try{pres(ws.u.id)}catch(e){console.warn('[WS] Presença indisponível')}});
+   try{send(ws,{t:'hello',id:ws.id});pres(u.id)}catch{ws.close(1011,'Temporariamente indisponível')}
+  })
+ }catch(e){console.warn('[WS] Falha de conexão:',e.message||'indisponível');sock.destroy()}
+});
 function onMsg(ws,m){const uid=ws.u.id;
  if(m.t==='msg'){saveMessage(uid,m)}
  else if(m.t==='edit'){rate(uid,'edit',10,1e4);const g=one('select m.*,c.sid from messages m join channels c on c.id=m.cid where m.id=?',+m.id),text=String(m.text||'').slice(0,2000).trim();

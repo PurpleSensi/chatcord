@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory() as d:
     if p==z:p.click('#mb')
     p.click('[data-ch="'+str(cid)+'"]')
     p.click('#evo-open');p.wait_for_selector('#evo-dialog[open]')
-    p.wait_for_selector('#evo-body:has-text("24.0")')
+    p.wait_for_selector('#evo-body:has-text("24.1")')
    a.click('[data-evo-tab="search"]');a.fill('#evo-query','teste');a.click('#evo-search button')
    a.wait_for_selector('#evo-results:has-text("Mensagem de teste")')
    a.click('#evo-results [data-evo-action="favorite"]');a.click('[data-evo-tab="favorites"]');a.wait_for_selector('#evo-body:has-text("Mensagem de teste")')

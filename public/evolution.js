@@ -1,7 +1,7 @@
 (() => {
  const E=(m,p,b)=>api(m,'/evolution'+p,b), el=id=>document.getElementById(id);
  const panel=document.createElement('dialog');panel.id='evo-dialog';panel.setAttribute('aria-labelledby','evo-title');
- panel.innerHTML='<header class="evo-head"><div><h2 id="evo-title">Evolution</h2><p>Central de ferramentas do Chatcord</p></div><button type="button" id="evo-close" aria-label="Fechar">✕</button></header><nav class="evo-nav" aria-label="Ferramentas"></nav><div id="evo-body" aria-live="polite"></div>';
+ panel.innerHTML='<header class="evo-head"><div><h2 id="evo-title">Ferramentas</h2></div><button type="button" id="evo-close" aria-label="Fechar">✕</button></header><nav class="evo-nav" aria-label="Ferramentas"></nav><div id="evo-body" aria-live="polite"></div>';
  document.body.append(panel);
  const tabs={search:'Buscar',favorites:'Favoritos',polls:'Enquetes',events:'Eventos',directory:'Explorar',sessions:'Sessões',network:'Conexão',voice:'Áudio'};
  panel.querySelector('nav').innerHTML=Object.entries(tabs).map(([t,v])=>'<button type="button" data-evo-tab="'+t+'">'+v+'</button>').join('');

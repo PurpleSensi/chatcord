@@ -40,8 +40,8 @@ def run(browser):
   b.wait_for_selector('.m:nth-child(3)');a.wait_for_timeout(200)
   assert a.locator('.m').count()==3 and b.locator('.m').count()==3
   a.locator('.m').last.hover();a.locator('[data-pin]').last.click()
-  b.wait_for_selector('.m.pinned');b.click('#pins');b.wait_for_selector('#md article');b.click('#mo')
-  b.click('#search');b.fill('#query','reunião');b.click('[data-jump]');b.wait_for_selector('.jumped')
+  b.wait_for_selector('.m.pinned');b.click('#search');b.click('[data-search-kind=pins]');b.wait_for_selector('#md article');b.click('#mo')
+  b.click('#search');b.fill('#query','reunião');b.click('#channel-search-form button');b.click('[data-jump]');b.wait_for_selector('.jumped')
   print('OK texto sem duplicidade, busca, pin e sincronização')
   shot(a,'desktop');shot(b,'mobile')
   a.fill('#txt','rascunho');a.click('[data-ch="3"]');a.click('[data-ch="1"]');assert a.input_value('#txt')=='rascunho'

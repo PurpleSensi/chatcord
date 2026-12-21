@@ -29,6 +29,7 @@ with tempfile.TemporaryDirectory() as d:
    assert ctx.request.post(base+'/api/servers',data={'name':'Comunidade de teste'}).ok
    p=ctx.new_page();p.on('pageerror',lambda e:errors.append(str(e)));p.set_default_timeout(7000)
    p.goto(base);p.wait_for_selector('#mt:has-text("#")')
+   swipe(p,80,300,175,0);p.wait_for_selector('#side.open');p.click('#channels-close');p.wait_for_timeout(200);
    p.click('#bmem');p.wait_for_selector('#mem:visible');p.wait_for_selector('#mem-total:has-text("1 pessoa")')
    swipe(p,190,150,155,0);p.wait_for_selector('#mem',state='hidden')
    p.click('#bmem');p.click('#mem-close');p.wait_for_selector('#mem',state='hidden');p.wait_for_timeout(200)
@@ -36,7 +37,7 @@ with tempfile.TemporaryDirectory() as d:
    p.click('#bmem');p.wait_for_timeout(200);p.evaluate('history.back()');p.wait_for_selector('#mem',state='hidden')
    p.click('#mb');p.wait_for_selector('#side.open');swipe(p,245,74,-170,0);p.wait_for_selector('#side',state='hidden')
    p.click('#mb');p.click('#channels-close');p.wait_for_selector('#side',state='hidden');p.wait_for_timeout(200)
-   p.click('#mobile-profile');p.wait_for_selector('#sb .profile-overview:visible')
+   p.click('#mb');p.click('#mav');p.wait_for_selector('#sb .profile-overview:visible')
    p.screenshot(path=str(root.parent/'mobile-profile-241.png'))
    p.click('#settings-back');p.wait_for_selector('#settings-nav:visible');p.screenshot(path=str(root.parent/'mobile-settings-241.png'))
    p.fill('#settings-query','video');assert p.locator('[data-setting-item]:visible').count()==1
@@ -46,14 +47,14 @@ with tempfile.TemporaryDirectory() as d:
    p.click('#settings-close');p.wait_for_selector('#set',state='hidden');p.wait_for_timeout(200)
    p.click('#search');p.wait_for_selector('#modal-heading:visible')
    box=p.locator('#modal-heading').bounding_box();swipe(p,box['x']+40,box['y']+8,0,130);p.wait_for_selector('#ov',state='hidden')
-   p.click('#evo-open');p.wait_for_selector('#evo-dialog[open]');p.wait_for_timeout(250)
+   p.click('#mb');p.click('#evo-open');p.wait_for_selector('#evo-dialog[open]');p.wait_for_timeout(250)
    box=p.locator('.evo-head').bounding_box();swipe(p,box['x']+50,box['y']+8,0,120);p.wait_for_selector('#evo-dialog',state='hidden')
    for width in [320,390,768,1440]:
     p.set_viewport_size({'width':width,'height':844});p.wait_for_timeout(200)
     assert p.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
     if width<=700:
      assert p.locator('#main').bounding_box()['width']==width
-     p.click('#mobile-profile');p.click('#settings-back');assert p.locator('#settings-nav').is_visible()
+     p.click('#mb');p.click('#mav');p.click('#settings-back');assert p.locator('#settings-nav').is_visible()
     elif width<=1180:
      p.click('#bmem');p.click('#mem-close');p.wait_for_timeout(200)
      p.click('#bset')

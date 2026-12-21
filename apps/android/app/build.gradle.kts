@@ -12,8 +12,8 @@ android {
         manifestPlaceholders["appTitle"] = if (preview) "Chatcord 17" else "Chatcord"
         minSdk = 26
         targetSdk = 35
-        versionCode = 22
-        versionName = "2.2.0"
+        versionCode = 24
+        versionName = "2.4.0"
     }
     buildTypes { release { isMinifyEnabled = false } }
     compileOptions {

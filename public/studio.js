@@ -142,7 +142,8 @@ function chooseDisplay(){
  const current=selectedMode(android);
  modal('Transmitir tela',`<p class="muted">Sala · ${esc(call.name)}</p>
  ${qualityRadios(modes,current)}
- <p class="muted">Todos que entrarem na sala poderão assistir. Feche informações privadas antes de iniciar. O som do aparelho não será enviado.</p>`,
+ ${android?'<p class="muted">O Android transmite a imagem, não o áudio interno do aparelho.</p>':'<label class="muted"><input type="checkbox" id="evo-share-audio"> Compartilhar áudio do sistema/aba (quando suportado)</label>'}
+ <p class="muted">Todos que entrarem na sala poderão assistir. Feche informações privadas antes de iniciar.</p>`,
  ()=>{
   if(V!==call||call.picking)return;
   const q=$('#md [name=quality]:checked').value;
@@ -150,16 +151,17 @@ function chooseDisplay(){
    pref.mobileShare=q;applyPref();nativePhase='permission';nativeMessage='Aguardando autorização do Android…';ctl();
    if(!nativeBridgeSend('share-start',call.cid,q))stopNative();
   }else{
-   pref.shareMode=q;call.shareMode=q;pref.q=motion.config(q).height;applyPref();startDisplay(call)
+   pref.shareMode=q;call.shareMode=q;pref.q=motion.config(q).height;applyPref();startDisplay(call,!!document.getElementById("evo-share-audio")?.checked)
   }
  },'Continuar')
 }
-async function startDisplay(call){
+async function startDisplay(call,shareAudio=false){
  call.picking=true;
  try{
   const p=motion.config(modeFor(call)),fps=CAP.touch?Math.min(30,p.fps):p.fps;
-  const s=await navigator.mediaDevices.getDisplayMedia({video:{height:{ideal:p.height,max:p.height},frameRate:{ideal:fps,max:fps}},audio:false});
+  const s=await navigator.mediaDevices.getDisplayMedia({video:{height:{ideal:p.height,max:p.height},frameRate:{ideal:fps,max:fps}},audio:shareAudio});
   if(V!==call||call.reconnecting){s.getTracks().forEach(t=>t.stop());return}
+  if(shareAudio&&!s.getAudioTracks().length)toast("A fonte escolhida não ofereceu áudio. Transmitindo somente a imagem.");
   call.scr=s;const screenTrack=s.getVideoTracks()[0];try{screenTrack.contentHint=p.hint}catch{};s.getTracks().forEach(t=>addTr(s,t));
   tile('scr',s,'Tela de '+S.me.display,true);
   s.getVideoTracks()[0].onended=()=>{if(V===call&&call.scr===s)stopDisplay()};

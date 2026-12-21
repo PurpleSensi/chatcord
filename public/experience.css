@@ -181,3 +181,38 @@ html[data-theme=light] .xp-name-custom:not(.xp-tinted *){--name-ink:var(--name-l
 #xp-profile-preview{scroll-margin-top:65px}
 @media(min-width:1080px){#xp-preview-jump{display:none}}
 @media(max-width:400px){.xp-editor-head{gap:6px}#set .xp-editor-head nav.xp-tabs button{padding-inline:5px;font-size:12px}.xp-editor-head #xp-save-profile{padding-inline:12px}}
+
+/* V25.2 color editor: choose a swatch or a ready-made pair; technical controls stay collapsed. */
+.xp-palette-simple{gap:14px}
+.xp-direct-colors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.xp-direct-color{display:flex!important;gap:10px;align-items:center;min-width:0;padding:9px;border:1px solid var(--ln);border-radius:10px;background:var(--bg2);margin:0!important;cursor:pointer}
+.xp-direct-swatch{display:block;position:relative;width:42px;height:42px;flex:none;border-radius:7px;background:var(--swatch);border:1px solid #fff3;overflow:hidden}
+.xp-direct-swatch input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;padding:0;margin:0}
+.xp-direct-swatch:focus-within{outline:2px solid var(--ac2);outline-offset:2px}
+.xp-direct-color>span:last-child{display:grid;gap:4px;min-width:0}.xp-direct-color strong{font-size:13px;color:var(--tx);overflow-wrap:anywhere}.xp-direct-color small{font-size:11px;color:var(--mu);font-family:monospace}
+.xp-palette-simple .xp-collection-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.xp-palette-simple .xp-collection-grid button{padding:5px;gap:4px;align-content:start}
+.xp-palette-simple .xp-collection-grid button span{height:29px}
+.xp-palette-simple .xp-collection-grid button small{font-size:11px;line-height:1.2}
+.xp-palette-simple .xp-collections{padding-top:12px}
+.xp-advanced{border-top:1px solid var(--ln)}.xp-advanced summary{display:flex;align-items:center;justify-content:space-between;padding:12px 0 0;cursor:pointer;list-style:none;font-size:13px;color:var(--mu);font-weight:600}
+.xp-advanced summary::-webkit-details-marker{display:none}.xp-advanced[open] summary span{transform:rotate(180deg)}.xp-advanced-body{display:grid;gap:13px;padding-top:14px}
+@media(max-width:420px){.xp-direct-color{gap:6px;padding:7px}.xp-direct-swatch{width:35px;height:35px}.xp-direct-color strong{font-size:12px}.xp-direct-color small{font-size:10px}.xp-palette-simple .xp-collection-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.xp-palette-simple .xp-collection-grid button small{font-size:10px}}
+@media(max-width:340px){.xp-palette-simple .xp-collection-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* V25.2 private messages */
+.dm-header-tools{display:flex;align-items:center;margin-left:auto;flex:none}.dm-header h3{min-width:0}
+.dm-header-tools button{min-width:40px;min-height:40px}
+.dm-message-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.dm-message-meta small{min-width:0;overflow-wrap:anywhere;line-height:1.35}
+.dm-message-tools{display:flex;gap:4px;align-items:center;flex:none}
+.dm-message-menu{width:36px;height:30px;min-height:30px;display:grid;place-items:center;font-size:19px;line-height:1;border-radius:6px;color:var(--mu)}
+.dm-message-menu:hover,.dm-message-menu:focus-visible{background:var(--bg3);color:var(--tx)}.dm-saved-mark{font-size:14px;color:#d9b969}
+.dm-item p,.dm-search-hit p,.dm-action-excerpt,.evo-saved-group .evo-card p{white-space:pre-wrap;overflow-wrap:anywhere}
+.dm-action-excerpt{padding:12px;border:1px solid var(--ln);border-radius:9px;background:var(--bg1);max-height:180px;overflow:auto;font-size:14px;margin-bottom:12px}
+.dm-action-list{display:grid;gap:8px}.dm-action-list .btn{display:flex;justify-content:flex-start;align-items:center;gap:10px;width:100%;text-align:left}.dm-action-list .dm-delete{color:#f28b8b}
+#dm-edit-text{width:100%;resize:vertical;max-height:230px}
+.dm-search-hit small{color:var(--mu);font-size:12px}
+.dm-highlight{outline:2px solid var(--ac2);outline-offset:-2px}
+.evo-saved-group+ .evo-saved-group{margin-top:22px}.evo-saved-group>h3{font-size:14px;color:var(--mu);margin:0 0 10px}
+@media(max-width:700px){.dm-message-menu{min-width:38px;min-height:36px}}

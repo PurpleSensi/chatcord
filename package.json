@@ -1,6 +1,6 @@
 {
   "name": "chatcord-server",
-  "version": "25.1.0",
+  "version": "25.2.0",
   "type": "module",
   "scripts": {
     "start": "node server.js",

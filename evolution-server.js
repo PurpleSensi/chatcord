@@ -18,7 +18,7 @@ export function installEvolution({db,q,one,run,route,need,ERR,roleOf,can,chan,sr
  const limited=(u,k)=>rate(need(u).id,'evo-'+k,25,60000);
  const short=(v,n)=>String(v??'').trim().slice(0,n);
  const project=p=>({...p,options:JSON.parse(p.options)});
- route('GET','/api/evolution/network',({u})=>{need(u);return {version:'24.2',serverTime:now()}});
+ route('GET','/api/evolution/network',({u})=>{need(u);return {version:'25.2',serverTime:now()}});
  route('GET','/api/evolution/search',({u,url})=>{limited(u,'search');const s=short(url.searchParams.get('q'),100);if(s.length<2)ERR('Digite pelo menos dois caracteres');const c=channel(u,url.searchParams.get('cid'));return q(MSG+" where m.cid=? and lower(m.text) like lower(?) escape '!' order by m.id desc limit 50",c.id,'%'+s.replace(/[!%_]/g,x=>'!'+x)+'%')});
  route('GET','/api/evolution/favorites',({u})=>q(MSG+' join evo_favorites f on f.mid=m.id join channels c on c.id=m.cid join members mm on mm.sid=c.sid and mm.uid=f.uid where f.uid=? order by m.id desc limit 100',need(u).id));
  route('POST','/api/evolution/favorites/:id',({u,p,b})=>{limited(u,'favorite');message(u,p.id);if(b.on===false)run('delete from evo_favorites where uid=? and mid=?',u.id,+p.id);else{if(Number(one('select count(*) n from evo_favorites where uid=?',u.id).n)>=500)ERR('Limite de favoritos atingido');run('insert or ignore into evo_favorites values(?,?)',u.id,+p.id)}return{ok:true}});

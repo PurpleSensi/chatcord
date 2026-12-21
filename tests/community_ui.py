@@ -35,8 +35,8 @@ with tempfile.TemporaryDirectory() as d:
    b.click('.social-tabs [data-home-filter=pending]');b.get_by_role('button',name='Aceitar',exact=True).click()
    a.click('.social-tabs [data-home-filter=friends]');b.click('.social-tabs [data-home-filter=friends]');a.get_by_role('button',name='Conversar',exact=True).click()
    b.get_by_role('button',name='Conversar',exact=True).click()
-   a.fill('#dm-text','Oi, tudo certo?');a.click('#dm-compose button');b.get_by_text('Oi, tudo certo?',exact=True).wait_for()
-   b.fill('#dm-text','Tudo ótimo!');b.click('#dm-compose button');a.get_by_text('Tudo ótimo!',exact=True).wait_for()
+   a.fill('#dm-text','Oi, tudo certo?');a.click('#dm-compose button[type=submit]');b.locator('#dm-log').get_by_text('Oi, tudo certo?',exact=True).wait_for()
+   b.fill('#dm-text','Tudo ótimo!');b.click('#dm-compose button[type=submit]');a.locator('#dm-log').get_by_text('Tudo ótimo!',exact=True).wait_for()
    for p,label in zip(pages,['social-desktop','social-mobile']):
     assert p.evaluate('document.documentElement.scrollWidth <= innerWidth')
     if os.getenv('CHATCORD_SCREENSHOTS'):p.screenshot(path=os.getenv('CHATCORD_SCREENSHOTS')+'/'+label+'.png')

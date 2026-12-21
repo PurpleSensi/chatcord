@@ -1,3 +1,4 @@
+import {installEvolution} from './evolution-server.js';
 import http from 'node:http';import fs from 'node:fs';import path from 'node:path';import crypto from 'node:crypto';
 import {makeTurnConfig} from './turn-config.js';
 import {mailProviderReady,sendMail} from './mail-provider.js';import {PostgresSync} from './postgres.js';import {DatabaseSync} from 'node:sqlite';import {WebSocketServer} from 'ws';import zlib from 'node:zlib';
@@ -51,7 +52,8 @@ const meOf=u=>({...pub(u),presence:u.presence,email:u.email,admin:u.admin,verifi
 const cookies=r=>Object.fromEntries((r.headers.cookie||'').split(';').filter(Boolean).map(c=>c.trim().split('=')));
 const auth=r=>{const t=cookies(r).s,s=t&&one('select uid from sessions where token=? and exp>?',t,now());return s&&one('select * from users where id=? and suspended=0',s.uid)||null};
 const tok=(kind,uid,ttl)=>{const t=crypto.randomBytes(24).toString('hex');run('insert into tokens values(?,?,?,?)',t,uid,kind,now()+ttl);return t};
-const session=(res,uid,rem)=>{const t=crypto.randomBytes(32).toString('hex');run('insert into sessions values(?,?,?)',t,uid,now()+(rem?30:1)*864e5);
+const session=(res,uid,rem,req)=>{const t=crypto.randomBytes(32).toString('hex');run('insert into sessions values(?,?,?)',t,uid,now()+(rem?30:1)*864e5);
+ run('delete from evo_session_info where uid=? and id not in (select id from evo_session_info where uid=? order by created desc limit 100)',uid,uid);const ua=String(req?.headers['user-agent']||'');const device=/Android/i.test(ua)?'Android':/iPhone|iPad/i.test(ua)?'iOS':/Electron/i.test(ua)?'Chatcord PC':/Windows/i.test(ua)?'Windows':/Macintosh/i.test(ua)?'Mac':'Navegador';run('insert into evo_session_info values(?,?,?,?)',crypto.createHash('sha256').update(t).digest('hex'),uid,device,now());
  res.setHeader('set-cookie',`s=${t}; HttpOnly; SameSite=Lax; Path=/${rem?'; Max-Age=2592000':''}${process.env.HTTPS==='1'?'; Secure':''}`)};
 const PERM={owner:['edit','channels','kick','ban','role','invite','delete_msg','delete'],admin:['edit','channels','kick','ban','role','invite','delete_msg'],mod:['kick','delete_msg','invite'],member:['invite']};
 const RANK={owner:3,admin:2,mod:1,member:0};
@@ -71,7 +73,7 @@ async function body(r,isUpload){
  return Buffer.concat(chunks,n);
 }
 route('GET','/api/upload-config',()=>({maxBytes:MAX_UPLOAD_BYTES,maxMB:MAX_UPLOAD_MB,storage:process.env.DATABASE_URL?'postgres':'local',note:'Anexos sem limite exigem armazenamento de objetos e cotas de provedor.'}));
-route('GET','/api/build',()=>({version:'23.0',androidScreenShareProtocol:3,uploadMaxBytes:MAX_UPLOAD_BYTES}));
+route('GET','/api/build',()=>({version:'24.0',androidScreenShareProtocol:3,uploadMaxBytes:MAX_UPLOAD_BYTES}));
 const tries=new Map();
 const testMail=()=>process.env.NODE_ENV==='test'&&!!process.env.MAIL_TEST_SINK;
 const emailReady=()=>testMail()||mailProviderReady();
@@ -82,22 +84,22 @@ async function mail(to,subject,text){
 const recoveryReady=()=>emailReady()&&String(process.env.RESET_CODE_SECRET||'').length>=32;
 const codeHash=(uid,code)=>crypto.createHmac('sha256',process.env.RESET_CODE_SECRET).update(String(uid)+':'+code).digest('hex');
 // ---- auth
-route('POST','/api/register',({b,res})=>{const email=String(b.email||'').trim(),username=String(b.username||'').trim(),password=String(b.password||'');
+route('POST','/api/register',({b,res,req})=>{const email=String(b.email||'').trim(),username=String(b.username||'').trim(),password=String(b.password||'');
  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))ERR('E-mail inválido');
  if(!/^[a-z0-9_.]{2,32}$/i.test(username))ERR('Usuário: 2 a 32 letras, números, pontos ou sublinhados.');
  if(password.length<8||password.length>256)ERR('A senha precisa ter entre 8 e 256 caracteres.');
  if(one('select 1 from users where email=? or username=?',email.toLowerCase(),username.toLowerCase()))ERR('E-mail ou usuário já cadastrado');
  const first=!process.env.DATABASE_URL&&!one('select 1 from users');
  const id=run('insert into users(email,username,display,hash,admin,created) values(?,?,?,?,?,?)',email.toLowerCase(),username.toLowerCase(),String(b.display||username).trim().slice(0,32)||username,hashPw(password),first?1:0,now()).lastInsertRowid;
- if(emailReady())void mail(email,'Confirme seu e-mail',`${BASE}/api/verify?token=${tok('verify',id,2592e5)}`);session(res,id,false);return{ok:true}});
+ if(emailReady())void mail(email,'Confirme seu e-mail',`${BASE}/api/verify?token=${tok('verify',id,2592e5)}`);session(res,id,false,req);return{ok:true}});
 route('GET','/api/verify',({url,res})=>{const t=one("select * from tokens where token=? and kind='verify' and exp>?",url.searchParams.get('token'),now());
  if(t){run('update users set verified=1 where id=?',t.uid);run('delete from tokens where token=?',t.token)}res.writeHead(302,{location:'/?verified='+(t?1:0)});res.end()});
 route('POST','/api/login',({b,res,req})=>{const ip=IP(req),rec=(tries.get(ip)||[]).filter(x=>x>now()-6e5);
  if(rec.length>=10)ERR('Muitas tentativas. Aguarde alguns minutos.',429);
  const u=one('select * from users where email=?',String(b.email||'').toLowerCase());
  if(!u||!check(String(b.password||''),u.hash)){rec.push(now());tries.set(ip,rec);ERR('E-mail ou senha incorretos',401)}
- if(u.suspended)ERR('Conta suspensa',403);session(res,u.id,!!b.remember);return{ok:true}});
-route('POST','/api/logout',({req,res})=>{run('delete from sessions where token=?',cookies(req).s||'');res.setHeader('set-cookie','s=; Max-Age=0; Path=/');return{ok:true}});
+ if(u.suspended)ERR('Conta suspensa',403);session(res,u.id,!!b.remember,req);return{ok:true}});
+route('POST','/api/logout',({req,res})=>{const token=cookies(req).s||'';run('delete from sessions where token=?',token);run('delete from evo_session_info where id=?',crypto.createHash('sha256').update(token).digest('hex'));for(const w of socks.values())if(w.sessionToken===token)w.close(4001,'Sessão encerrada');res.setHeader('set-cookie','s=; Max-Age=0; Path=/');return{ok:true}});
 route('POST','/api/forgot',async({b,req})=>{
  if(!recoveryReady())ERR('A recuperação por e-mail ainda não foi configurada pelo administrador.',503);
  const email=String(b.email||'').trim().toLowerCase().slice(0,254);
@@ -126,7 +128,7 @@ route('POST','/api/reset',({b,req})=>{
  const used=run('delete from password_resets where uid=? and digest=? and exp>?',u.id,digest,now());
  if(!used.changes)ERR('Código inválido ou expirado.');
  run('update users set hash=? where id=?',hashPw(password),u.id);
- run('delete from sessions where uid=?',u.id);
+ run('delete from sessions where uid=?',u.id);run('delete from evo_session_info where uid=?',u.id);for(const w of socks.values())if(w.u.id===u.id)w.close(4001,'Sessão encerrada');
  for(const w of socks.values())if(w.u?.id===u.id)w.close(4001,'Sessão encerrada');
  return{ok:true};
 });
@@ -176,14 +178,14 @@ route('POST','/api/upload',async({u,req,raw})=>{need(u);rate(u.id,'up',20,6e4);i
  const n=crypto.randomBytes(12).toString('hex')+'.'+ext;
  // Render free has ephemeral disk. On Neon, store chunks in Postgres so attachments survive redeploys.
  if(process.env.DATABASE_URL){
-  const mime={png:'image/png',jpg:'image/jpeg',gif:'image/gif',webp:'image/webp',pdf:'application/pdf',mp4:'video/mp4',mp3:'audio/mpeg',wav:'audio/wav',webm:'video/webm'}[ext]||'application/octet-stream';
+  const mime={png:'image/png',jpg:'image/jpeg',gif:'image/gif',webp:'image/webp',pdf:'application/pdf',mp4:'video/mp4',mp3:'audio/mpeg',wav:'audio/wav',ogg:'audio/ogg',webm:'video/webm'}[ext]||'application/octet-stream';
   run('insert into upload_meta(id,filename,mime,bytes,created) values(?,?,?,?,?)',n,name,mime,raw.length,now());
   try{for(let off=0,seq=0;off<raw.length;off+=256*1024,seq++){run('insert into upload_parts(id,seq,data) values(?,?,?)',n,seq,raw.subarray(off,off+256*1024).toString('base64'));await new Promise(r=>setImmediate(r))}}
   catch(e){run('delete from upload_parts where id=?',n);run('delete from upload_meta where id=?',n);throw e}
  }else fs.writeFileSync(path.join(UP,n),raw);
  return{url:'/uploads/'+n,name,img:isImg}});
 // ---- servidores
-const delSrv=id=>{endVoice(w=>w.vsid===id);for(const t of ['members','bans','channels','invites'])run(`delete from ${t} where sid=?`,id);run('delete from messages where cid not in (select id from channels)');run('delete from servers where id=?',id)};
+const delSrv=id=>{endVoice(w=>w.vsid===id);run('delete from evo_directory where sid=?',id);run('delete from evo_events where sid=?',id);for(const t of ['members','bans','channels','invites'])run(`delete from ${t} where sid=?`,id);run('delete from messages where cid not in (select id from channels)');run('delete from servers where id=?',id)};
 route('GET','/api/servers',({u})=>q('select sid from members where uid=?',need(u).id).map(r=>({...srv(r.sid),role:roleOf(u.id,r.sid)})));
 route('POST','/api/servers',({u,b})=>{need(u);const n=String(b.name||'').trim().slice(0,40);if(!n)ERR('Dê um nome ao servidor');
  const id=run('insert into servers(name,icon,banner,descr,owner,created) values(?,?,?,?,?,?)',n,img(b.icon),img(b.banner),String(b.descr||'').slice(0,200),u.id,now()).lastInsertRowid;
@@ -268,7 +270,7 @@ route('GET','/api/config',async({u,res})=>{
 });
 route('GET','/api/servers/:id/voice',({u,p})=>{need(u);if(!roleOf(u.id,+p.id))ERR('Sem acesso',403);return occOf(+p.id)});
 // ---- http
-const MT={'.html':'text/html;charset=utf-8','.js':'text/javascript','.css':'text/css','.png':'image/png','.jpg':'image/jpeg','.gif':'image/gif','.webp':'image/webp','.svg':'image/svg+xml'};
+const MT={'.html':'text/html;charset=utf-8','.js':'text/javascript','.css':'text/css','.png':'image/png','.jpg':'image/jpeg','.gif':'image/gif','.webp':'image/webp','.svg':'image/svg+xml','.webm':'video/webm','.mp4':'video/mp4','.ogg':'audio/ogg','.mp3':'audio/mpeg','.wav':'audio/wav'};
 const CSP="default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' ws: wss:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'";
 const gz=new Map(),IMG=new Set(['.png','.jpg','.gif','.webp']);
 function serve(req,res,p){
@@ -397,7 +399,7 @@ server.on('upgrade',(req,sock,head)=>{
  try{
   const u=auth(req);if(!u||new URL(req.url,'http://x').pathname!=='/ws'||(req.headers.origin&&req.headers.origin!==BASE&&new URL(req.headers.origin).host!==req.headers.host)){sock.destroy();return}
   wss.handleUpgrade(req,sock,head,ws=>{
-   ws.u=u;ws.alive=true;ws.on('error',()=>ws.terminate());ws.on('pong',()=>ws.alive=true);ws.id=crypto.randomBytes(6).toString('hex');socks.set(ws.id,ws);
+   ws.u=u;ws.sessionToken=cookies(req).s;ws.alive=true;ws.on('error',()=>ws.terminate());ws.on('pong',()=>ws.alive=true);ws.id=crypto.randomBytes(6).toString('hex');socks.set(ws.id,ws);
    ws.on('message',d=>{try{onMsg(ws,JSON.parse(d))}catch(e){if(e&&e.m)send(ws,{t:'err',m:e.m})}});
    ws.on('close',()=>{try{leaveV(ws)}catch(e){console.warn('[WS] Erro ao atualizar sala:',e.message||'indisponível')}finally{socks.delete(ws.id)}try{pres(ws.u.id)}catch(e){console.warn('[WS] Presença indisponível')}});
    try{send(ws,{t:'hello',id:ws.id});pres(u.id)}catch{ws.close(1011,'Temporariamente indisponível')}
@@ -421,4 +423,5 @@ function onMsg(ws,m){const uid=ws.u.id;
  else if(m.t==='vleave')leaveV(ws);
  else if(m.t==='vmute'){const w=socks.get(m.to);if(w&&w.vc&&w.vc===ws.vc&&RANK[roleOf(uid,ws.vsid)]>=1&&RANK[roleOf(uid,ws.vsid)]>RANK[roleOf(w.u.id,ws.vsid)])send(w,{t:'forcemute',by:ws.u.display})}
  else if(m.t==='sig'){const w=socks.get(m.to);if(!w||!pair(ws,w))return;const dat=m.data;if(!dat||typeof dat!=='object'||JSON.stringify(dat).length>32000)return;send(w,{t:'sig',from:ws.id,name:ws.u.display,uid,cid:ws.vc,screenOnly:!!ws.screenOnly,data:dat})}}
+installEvolution({db,q,one,run,route,need,ERR,roleOf,can,chan,srv,push,rate,now,cookies,socks,MSG});
 server.listen(PORT,()=>console.log(`Chatcord rodando em ${BASE}\nA primeira conta cadastrada vira administradora da plataforma.`));

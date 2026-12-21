@@ -104,13 +104,18 @@ function hslHex(h,s,l){s/=100;l/=100;const a=s*Math.min(l,1-l),f=n=>{const k=(n+
 function paletteEditor(d,editable){
  const p=profilePalette(d),color=profileColor(d,paletteTarget),[h,s,l]=hexHsl(color),disabled=editable?'':'disabled';
  const tile=(key,label)=>`<button type="button" class="xp-color-tile" data-palette-target="${key}" aria-pressed="${key===paletteTarget}" ${disabled}><span class="xp-color-sample" style="--swatch:${profileColor(d,key)}"></span><strong>${label}</strong><small>${profileColor(d,key).toUpperCase()}</small></button>`;
- return `<div class="xp-panel xp-palette">${!editable?'<div class="xp-palette-lock">Personalização disponível no Premium.</div>':''}<div class="xp-color-tiles">${colorKeys.map(([k,label])=>tile(k,label)).join('')}</div>
+ const direct=(key,label)=>`<label class="xp-direct-color"><span class="xp-direct-swatch" style="--swatch:${profileColor(d,key)}"><input type="color" data-simple-color="${key}" aria-label="Cor ${label.toLowerCase()}" value="${profileColor(d,key)}" ${disabled}></span><span><strong>${label}</strong><small data-simple-hex="${key}">${profileColor(d,key).toUpperCase()}</small></span></label>`;
+ return `<div class="xp-panel xp-palette xp-palette-simple">${!editable?'<div class="xp-palette-lock">Personalização de cores disponível no Premium.</div>':''}
+ <div class="xp-direct-colors">${direct('primary','Primária')}${direct('accent','Secundária')}</div>
+ ${editable?`<div class="xp-collections"><strong>Combinações prontas</strong><div class="xp-collection-grid">${profileCollections.map(([name,a,b],i)=>`<button type="button" data-palette-pair="${i}" aria-label="Paleta ${name}"><span style="--pa:${a};--pb:${b}"></span><small>${name}</small></button>`).join('')}</div></div>
+ <div class="xp-palette-actions"><button type="button" class="btn g" id="xp-swap-colors">Inverter</button><button type="button" class="btn g" id="xp-reset-colors">Restaurar</button></div>
+ <details class="xp-advanced"><summary>Mais opções de cores <span aria-hidden="true">⌄</span></summary><div class="xp-advanced-body">
+ <div class="xp-color-tiles">${colorKeys.map(([k,label])=>tile(k,label)).join('')}</div>
  <div class="xp-palette-strip" id="xp-palette-strip" style="--pa:${p.primary};--pb:${p.accent};--pi:${p.ink};--sa:${p.a};--sb:${p.b}"><span>Faixa do perfil</span><b>Fundo do cartão</b></div>
- ${editable?`<div class="xp-picker"><div class="xp-picker-top"><label for="xp-hex">Código HEX</label><div class="xp-hex-row"><input id="xp-native-color" type="color" aria-label="Seletor de cor do dispositivo" value="${color}"><input id="xp-hex" aria-label="Código HEX" maxlength="7" spellcheck="false" value="${color.toUpperCase()}"><button type="button" class="xp-text-button" id="xp-color-clear">Padrão</button></div><small id="xp-hex-error" role="status"></small></div>
+ <div class="xp-picker"><div class="xp-picker-top"><label for="xp-hex">Código HEX</label><div class="xp-hex-row"><input id="xp-native-color" type="color" aria-label="Seletor de cor do dispositivo" value="${color}"><input id="xp-hex" aria-label="Código HEX" maxlength="7" spellcheck="false" value="${color.toUpperCase()}"><button type="button" class="xp-text-button" id="xp-color-clear">Padrão</button></div><small id="xp-hex-error" role="status"></small></div>
  <label class="xp-range-label">Matiz <output id="xp-hue-value">${h}°</output><input type="range" id="xp-hue" min="0" max="359" value="${h}" aria-label="Matiz"></label><label class="xp-range-label">Saturação <output id="xp-saturation-value">${s}%</output><input type="range" id="xp-saturation" min="0" max="100" value="${s}" aria-label="Saturação"></label><label class="xp-range-label">Luminosidade <output id="xp-lightness-value">${l}%</output><input type="range" id="xp-lightness" min="0" max="100" value="${l}" aria-label="Luminosidade"></label>
  <div class="xp-swatches" aria-label="Cores sugeridas">${profileSwatches.map(c=>`<button type="button" data-palette-swatch="${c}" aria-label="Cor ${c.toUpperCase()}" title="${c.toUpperCase()}" style="--swatch:${c}" aria-pressed="${c===color}"></button>`).join('')}</div>
- <div class="xp-palette-actions"><button type="button" class="btn g" id="xp-swap-colors">Inverter cores</button><button type="button" class="btn g" id="xp-reset-colors">Restaurar cores</button></div></div>
- <div class="xp-collections"><div class="xp-between"><strong>Paletas prontas</strong><small>Toque para aplicar as duas cores</small></div><div class="xp-collection-grid">${profileCollections.map(([name,a,b],i)=>`<button type="button" data-palette-pair="${i}"><span style="--pa:${a};--pb:${b}"></span><small>${name}</small></button>`).join('')}</div><button type="button" class="btn g xp-wide" id="xp-apply-collection" disabled>Aplicar coleção completa</button><small id="xp-collection-label">Escolha uma paleta para combinar estilos e cores.</small></div>`:''}</div>`;
+ <button type="button" class="btn g xp-wide" id="xp-apply-collection" disabled>Aplicar coleção completa</button><small id="xp-collection-label">Escolha uma paleta para combinar estilos e cores.</small></div></div></details>`:''}</div>`;
 }
 let selectedCollection=-1;
 function renderProfileStudio(d,fields,footer=''){return `<div class="xp-studio"><aside class="xp-preview-column"><div class="xp-preview-heading"><strong>Prévia ao vivo</strong><span>Seu cartão de perfil</span></div><div id="xp-profile-preview">${profileCard(d)}</div></aside><div class="xp-studio-fields">${fields}${footer}</div></div>`}
@@ -148,7 +153,9 @@ function setPaletteHex(hex,keepHex=false,keepSliders=false){
  const color=hexColor(hex,null);if(!color||!editPaletteAllowed())return;changeProfileOptions({[paletteTarget]:color});refreshPalette(keepHex,keepSliders)
 }
 function refreshPalette(keepHex=false,keepSliders=false){
- const d=currentProfileDraft(),strip=$('#xp-palette-strip');if(!d||!strip)return;
+ const d=currentProfileDraft(),strip=$('#xp-palette-strip');if(!d)return;
+ for(const el of document.querySelectorAll('[data-simple-color]')){const key=el.dataset.simpleColor,c=profileColor(d,key);if(el.value!==c)el.value=c;el.parentElement.style.setProperty('--swatch',c);document.querySelector('[data-simple-hex="'+key+'"]').textContent=c.toUpperCase()}
+ if(!strip)return;
  const p=profilePalette(d),color=profileColor(d,paletteTarget);
  for(const [k,v] of Object.entries({pa:p.primary,pb:p.accent,pi:p.ink,sa:p.a,sb:p.b}))strip.style.setProperty('--'+k,v);
  for(const tile of document.querySelectorAll('[data-palette-target]')){const k=tile.dataset.paletteTarget,c=profileColor(d,k);tile.setAttribute('aria-pressed',String(k===paletteTarget));tile.querySelector('.xp-color-sample').style.setProperty('--swatch',c);tile.querySelector('small').textContent=c.toUpperCase()}
@@ -166,6 +173,7 @@ function refreshPalette(keepHex=false,keepSliders=false){
 }
 document.addEventListener('input',e=>{
  const t=e.target;if(!editPaletteAllowed())return;
+ if(t.dataset.simpleColor){paletteTarget=t.dataset.simpleColor;selectedCollection=-1;setPaletteHex(t.value);return}
  if(t.id==='xp-hex'){const color=t.value.startsWith('#')?t.value:'#'+t.value;if(hexColor(color,null)){t.removeAttribute('aria-invalid');$('#xp-hex-error').textContent='';selectedCollection=-1;setPaletteHex(color,true)}else{t.setAttribute('aria-invalid','true');$('#xp-hex-error').textContent='Use seis dígitos hexadecimais, como #187F83.'}}
  if(t.id==='xp-native-color'){selectedCollection=-1;setPaletteHex(t.value)}
  if(['xp-hue','xp-saturation','xp-lightness'].includes(t.id)){selectedCollection=-1;setPaletteHex(hslHex(Number($('#xp-hue').value),Number($('#xp-saturation').value),Number($('#xp-lightness').value)),false,true)}
@@ -182,7 +190,7 @@ document.addEventListener('click',e=>{
  if(t.id==='xp-reset-colors'){selectedCollection=-1;changeProfileOptions({},['primary','accent','nameColor']);refreshPalette()}
  if(t.id==='xp-reset-styles'){selectedCollection=-1;changeProfileOptions({},Object.keys(d.profile_options||{}));refreshPalette()}
 });
-function validPaletteInput(){if($('#xp-hex')?.getAttribute('aria-invalid')==='true'){toast('Corrija o código HEX antes de salvar.');$('#xp-hex').focus();return false}return true}
+function validPaletteInput(){if($('#xp-hex')?.getAttribute('aria-invalid')==='true'){toast('Corrija o código HEX antes de salvar.');$('.xp-advanced').open=true;$('#xp-hex').focus();return false}return true}
 document.addEventListener('input',e=>{
  const t=e.target,k=t.dataset.profileField,style=t.dataset.profileStyle;if(!k&&!style)return;const state=profileState();if(!state)return;
  if(k)state[k]=t.value;

@@ -1,4 +1,4 @@
-"""V25.1 regression: editable dual-color profiles, contrast, presets and persistence."""
+"""V25.2 regression: editable dual-color profiles, contrast, presets and persistence."""
 import os, pathlib, subprocess, tempfile, time
 from playwright.sync_api import sync_playwright
 root=pathlib.Path(__file__).resolve().parents[1]
@@ -26,8 +26,8 @@ with tempfile.TemporaryDirectory() as d:
    api(user,'PATCH','/me',{'profile_options':{'nameColor':'#ffffff'}},403)
    page=user.new_page();errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.goto(base);page.wait_for_selector('#app:visible')
    page.evaluate("openSet('perfil')")
-   assert page.locator('[data-palette-target=primary]').is_disabled()
-   page.click('[data-sec=profilepreview]');page.click('[data-palette-pair="1"]');page.click('#xp-apply-collection')
+   assert page.locator('[data-simple-color=primary]').is_disabled()
+   page.click('[data-sec=profilepreview]');page.click('[data-palette-pair="1"]');page.click('.xp-advanced summary');page.click('#xp-apply-collection')
    assert page.locator('.xp-frame-violet').count()==1
    assert api(user,'GET','/me')['profile_options']=={}
    api(admin,'POST',f'/admin/users/{uid}/premium',{'plan':'premium','days':30})
@@ -37,6 +37,11 @@ with tempfile.TemporaryDirectory() as d:
    api(user,'PATCH','/me',{'profile_options':{'primary':['#123456']}},400)
    api(user,'PATCH','/me',{'profile_options':{'cardFinish':'unknown'}},400)
    card=page.locator('#xp-profile-preview .xp-profile')
+   assert not page.locator('#xp-hex').is_visible()
+   page.locator('[data-simple-color=primary]').fill('#203f70')
+   assert card.evaluate("e=>e.style.getPropertyValue('--profile-primary')")=='#203f70'
+   assert page.locator('[data-simple-hex=primary]').inner_text()=='#203F70'
+   page.click('.xp-advanced summary');assert page.locator('#xp-hex').is_visible()
    page.click('[data-palette-target=primary]');page.fill('#xp-hex','#203F70')
    assert card.evaluate("e=>e.style.getPropertyValue('--profile-primary')")=='#203f70'
    bg1=card.evaluate("e=>getComputedStyle(e).backgroundImage")
@@ -63,7 +68,8 @@ with tempfile.TemporaryDirectory() as d:
    o=api(viewer,'GET',f'/users/{uid}')['profile_options']
    assert o['primary']=='#eac69a' and o['accent']=='#9b523e' and o['nameColor']=='#ffffff' and o['frame']=='copper' and o['nameEffect']=='underline',o
    page.reload();page.wait_for_selector('#app:visible');page.evaluate("openSet('perfil')")
-   assert page.locator('[data-palette-target=accent] small').inner_text()=='#9B523E'
+   assert page.locator('[data-simple-hex=accent]').inner_text()=='#9B523E'
+   assert not page.locator('#xp-hex').is_visible()
    # Confirm actual remote user card uses the same new style.
    remote=viewer.new_page();remote.goto(base);remote.wait_for_selector('#app:visible')
    assert remote.evaluate("""async id=>{const u=await api('GET','/users/'+id); const holder=document.createElement('div');holder.innerHTML=profileCard(u);document.body.append(holder);const card=holder.firstChild;const ok=card.classList.contains('xp-finish-vertical')&&card.style.getPropertyValue('--profile-accent')==='#9b523e'&&card.querySelector('.xp-name-effect-underline');holder.remove();return !!ok}""",uid)
@@ -71,7 +77,8 @@ with tempfile.TemporaryDirectory() as d:
     page.set_viewport_size({'width':width,'height':844})
     assert page.evaluate("()=>document.documentElement.scrollWidth<=innerWidth"),width
     assert page.locator('.xp-palette').evaluate("e=>e.scrollWidth<=e.clientWidth+2"),width
-    if width in (390,1440):page.screenshot(path=f'/tmp/chatcord251-profile-{width}.png')
+    page.locator('#sb').evaluate('e=>e.scrollTop=0')
+    if width in (390,1440):page.screenshot(path=f'/tmp/chatcord252-profile-{width}.png')
    sv=api(viewer,'POST','/servers',{'name':'Teste de cores'});sid=sv['id']
    inv=api(viewer,'POST',f'/servers/{sid}/invite')['code'];api(user,'POST','/join/'+inv)
    page.reload();page.wait_for_selector('#app:visible');page.evaluate("openSet('serverprofile')");page.wait_for_selector('#xp-save-server')

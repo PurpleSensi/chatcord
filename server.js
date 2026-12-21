@@ -36,11 +36,9 @@ const RL=new Map(),IP=r=>process.env.TRUST_PROXY?String(r.headers['x-forwarded-f
 function rate(k,b,max,ms){const id=b+k,a=(RL.get(id)||[]).filter(t=>t>Date.now()-ms);if(a.length>=max)throw {c:429,m:'Muitas requisições. Aguarde um instante.'};a.push(Date.now());RL.set(id,a)}
 const ok=(k,b,m,ms)=>{try{rate(k,b,m,ms);return true}catch{return false}};
 setInterval(()=>{for(const [k,a] of RL)if(!a.some(t=>t>Date.now()-36e5))RL.delete(k)},6e5).unref();
-const HX=/^#[0-9a-f]{6}$/i,cl=(v,a,b,d)=>Math.min(b,Math.max(a,Number.isFinite(+v)?+v:d));
-function cleanTheme(t){t=t&&typeof t==='object'?t:{};const o={};for(const k of ['ac','ac2','btn','hi','menu','sel'])if(HX.test(t[k])||(k==='menu'||k==='sel')&&t[k]==='')o[k]=t[k];
- o.mode=['light','dark'].includes(t.mode)?t.mode:'dark';o.fx=cl(t.fx,0,100,0);o.rgb=t.rgb?1:0;o.speed=cl(t.speed,1,30,6);o.glow=cl(t.glow,0,100,50);
- o.cols=(Array.isArray(t.cols)?t.cols:[]).filter(c=>HX.test(c)).slice(0,6);o.rgbOn=(Array.isArray(t.rgbOn)?t.rgbOn:[]).filter(k=>['btn','rail','tiles','logo'].includes(k));
- o.combos=(Array.isArray(t.combos)?t.combos:[]).slice(0,8).map(c=>{const r={n:String(c&&c.n||'Combinação').slice(0,20)};for(const k of ['ac','ac2','btn','hi','menu','sel'])if(HX.test(c&&c[k]))r[k]=c[k];return r});return o}
+const THEMES=new Set(['graphite','light','midnight','oled','ocean','forest','plum']);
+function cleanTheme(t){return {mode:THEMES.has(t?.mode)?t.mode:'graphite'}}
+function accountTheme(u){try{return premium(u)?cleanTheme(JSON.parse(u.theme||'{}')):{mode:'graphite'}}catch{return {mode:'graphite'}}}
 const q=(s,...a)=>db.prepare(s).all(...a),one=(s,...a)=>db.prepare(s).get(...a),run=(s,...a)=>db.prepare(s).run(...a),now=()=>Date.now();
 const ERR=(m,c=400)=>{throw {c,m}},need=u=>u||ERR('Faça login',401);
 const hashPw=(p,s=crypto.randomBytes(16).toString('hex'))=>s+':'+crypto.scryptSync(p,s,64).toString('hex');
@@ -48,7 +46,7 @@ const check=(p,h)=>{const [s,x]=h.split(':');return crypto.timingSafeEqual(Buffe
 const img=s=>/^\/uploads\/[\w.-]+$/.test(s||'')?s:'';
 const premium=u=>Number(u?.premium_until||0)>now();
 const pub=u=>u&&{premium:premium(u),id:u.id,username:u.username,display:u.display,bio:u.bio,status:u.status,presence:u.hide_online?'offline':u.presence,avatar:u.avatar,banner:u.banner,color:u.color};
-const meOf=u=>({...pub(u),presence:u.presence,email:u.email,admin:u.admin,verified:u.verified,hide_online:u.hide_online,premium_until:Number(u.premium_until||0),theme:JSON.parse(u.theme||'{}')});
+const meOf=u=>({...pub(u),presence:u.presence,email:u.email,admin:u.admin,verified:u.verified,hide_online:u.hide_online,premium_until:Number(u.premium_until||0),theme:accountTheme(u)});
 const cookies=r=>Object.fromEntries((r.headers.cookie||'').split(';').filter(Boolean).map(c=>c.trim().split('=')));
 const auth=r=>{const t=cookies(r).s,s=t&&one('select uid from sessions where token=? and exp>?',t,now());return s&&one('select * from users where id=? and suspended=0',s.uid)||null};
 const tok=(kind,uid,ttl)=>{const t=crypto.randomBytes(24).toString('hex');run('insert into tokens values(?,?,?,?)',t,uid,kind,now()+ttl);return t};
@@ -73,7 +71,7 @@ async function body(r,isUpload){
  return Buffer.concat(chunks,n);
 }
 route('GET','/api/upload-config',()=>({maxBytes:MAX_UPLOAD_BYTES,maxMB:MAX_UPLOAD_MB,storage:process.env.DATABASE_URL?'postgres':'local',note:'Anexos sem limite exigem armazenamento de objetos e cotas de provedor.'}));
-route('GET','/api/build',()=>({version:'24.2',androidScreenShareProtocol:3,uploadMaxBytes:MAX_UPLOAD_BYTES}));
+route('GET','/api/build',()=>({version:'24.3',androidScreenShareProtocol:3,uploadMaxBytes:MAX_UPLOAD_BYTES}));
 const tries=new Map();
 const testMail=()=>process.env.NODE_ENV==='test'&&!!process.env.MAIL_TEST_SINK;
 const emailReady=()=>testMail()||mailProviderReady();
@@ -151,10 +149,10 @@ function checkProfileImage(value,u){
  if(!premium(u)&&isAnimated(ext,data))ERR('Imagens animadas exigem Chatcord Premium. Use PNG, JPG ou WebP estático.');
  return url;
 }
-function clearRestrictedProfile(u){for(const k of ['avatar','banner'])if(u[k])try{checkProfileImage(u[k],u)}catch(e){if((e.m||e.message||'').includes('Imagens animadas exigem'))run(`update users set ${k}='' where id=?`,u.id);else console.warn('Não foi possível verificar imagem de perfil:',e.m||e.message)}}
+function clearRestrictedProfile(u){run('update users set theme=? where id=?',JSON.stringify({mode:'graphite'}),u.id);for(const k of ['avatar','banner'])if(u[k])try{checkProfileImage(u[k],u)}catch(e){if((e.m||e.message||'').includes('Imagens animadas exigem'))run(`update users set ${k}='' where id=?`,u.id);else console.warn('Não foi possível verificar imagem de perfil:',e.m||e.message)}}
 function expirePremium(){for(const u of q('select * from users where premium_until>0 and premium_until<=?',now())){clearRestrictedProfile(u);run('update users set premium_until=0 where id=?',u.id)}}
 expirePremium();setInterval(()=>{try{expirePremium()}catch(e){console.error('Falha ao atualizar benefícios:',e.message)}},60000).unref();
-route('PATCH','/api/me',({u,b})=>{need(u);for(const k of ['avatar','banner'])if(k in b)b[k]=checkProfileImage(b[k],u);const F={display:s=>String(s).trim().slice(0,32)||u.username,bio:s=>String(s).slice(0,300),status:s=>String(s).slice(0,80),presence:s=>['online','away','busy'].includes(s)?s:'online',color:s=>/^#[0-9a-f]{6}$/i.test(s)?s:'#8b5cff',avatar:img,banner:img,hide_online:s=>s?1:0,theme:s=>JSON.stringify(cleanTheme(s))};
+route('PATCH','/api/me',({u,b})=>{need(u);if('theme' in b){if(!b.theme||typeof b.theme!=='object'||!THEMES.has(b.theme.mode))ERR('Tema inválido.');if(b.theme.mode!=='graphite'&&!premium(u))ERR('Temas adicionais exigem Chatcord Premium.',403);if(Object.keys(b.theme).some(k=>k!=='mode'))ERR('Selecione apenas um tema completo.');}for(const k of ['avatar','banner'])if(k in b)b[k]=checkProfileImage(b[k],u);const F={display:s=>String(s).trim().slice(0,32)||u.username,bio:s=>String(s).slice(0,300),status:s=>String(s).slice(0,80),presence:s=>['online','away','busy'].includes(s)?s:'online',color:s=>/^#[0-9a-f]{6}$/i.test(s)?s:'#8b5cff',avatar:img,banner:img,hide_online:s=>s?1:0,theme:s=>JSON.stringify(cleanTheme(s))};
  for(const k in b)if(F[k])run(`update users set ${k}=? where id=?`,F[k](b[k]),u.id);return meOf(one('select * from users where id=?',u.id))});
 route('POST','/api/me/username',({u,b,req})=>{
  need(u);rate(u.id,'username-change',5,3600e3);

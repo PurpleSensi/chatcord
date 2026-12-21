@@ -1,10 +1,10 @@
 {
   "name": "chatcord-server",
-  "version": "24.2.0",
+  "version": "24.3.0",
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js && node --check turn-config.js && node --check cloudflare-worker.mjs && node --check postgres.js && node --check postgres-worker.js && node --check public/motion.js && node --check public/stream-quality.js && node --check public/community.js && node --check public/studio.js && node --check apps/windows/main.cjs && node --check apps/windows/picker.cjs && node --check apps/windows/picker.js && node --check evolution-server.js && node --check public/evolution.js && node --check public/navigation.js",
+    "check": "node --check server.js && node --check turn-config.js && node --check cloudflare-worker.mjs && node --check postgres.js && node --check postgres-worker.js && node --check public/motion.js && node --check public/stream-quality.js && node --check public/community.js && node --check public/studio.js && node --check apps/windows/main.cjs && node --check apps/windows/picker.cjs && node --check apps/windows/picker.js && node --check evolution-server.js && node --check public/evolution.js && node --check public/navigation.js && node --check public/themes.js",
     "test": "npm run check && node teste-contrato.mjs && node tests/call.mjs && node tests/motion.mjs && node teste-turn-config.mjs"
   },
   "dependencies": {

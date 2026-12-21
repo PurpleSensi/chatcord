@@ -34,7 +34,7 @@ with tempfile.TemporaryDirectory() as d:
    page.click('#social-open');page.wait_for_selector('.social-list:visible')
    page.click('[data-home-filter=add]');page.wait_for_selector('#friend-name:visible')
    page.click('[data-home-filter=friends]');page.wait_for_selector('#social-contacts:visible')
-   page.click('#mb');page.click('#bset');page.click('[data-sec=apar]');page.wait_for_selector('.theme-page:visible')
+   page.click('#mb');page.click('#bset');page.click('[data-sec=apar]');page.click('[data-sec=temas]');page.wait_for_selector('.theme-page:visible')
    assert page.locator('#sb input[type=color],#sb #rg,#sb #fx,#sb #sp').count()==0
    assert page.locator('[data-theme-choice]').count()==7
    page.click('[data-theme-choice=light]');assert not page.locator('#theme-apply').is_enabled()
@@ -49,7 +49,7 @@ with tempfile.TemporaryDirectory() as d:
    for width in [320,390,768,1024,1440]:
     page.set_viewport_size({'width':width,'height':844});page.wait_for_timeout(120)
     if width<=700:page.click('#mb')
-    page.click('#bset');page.click('[data-sec=apar]');page.wait_for_selector('.theme-page:visible')
+    page.click('#bset');page.click('[data-sec=apar]');page.click('[data-sec=temas]');page.wait_for_selector('.theme-page:visible')
     page.click('[data-theme-choice=light]');page.click('#theme-apply');page.wait_for_function("()=>document.documentElement.dataset.theme==='light'")
     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
     if width==1440:page.screenshot(path='/tmp/chatcord-theme-desktop.png')

@@ -1,8 +1,8 @@
 // Chatcord mobile navigation: keep actual features accessible without stacked menus.
 const settingGroups=[
  ['Sua conta',[['conta','shield','Conta e senha'],['sessions','mon','Sessões e dispositivos'],['priv','shield','Privacidade']]],
- ['Preferências',[['apar','palette','Tema do aplicativo'],['voz','headphones','Voz e vídeo'],['sis','mon','Dispositivo e diagnóstico']]],
- ['Benefícios',[['prem','grid','Chatcord Premium']]],
+ ['Preferências',[['apar','palette','Aparência'],['voz','headphones','Voz e vídeo'],['sis','mon','Dispositivo e diagnóstico']]],
+ ['Benefícios',[['prem','grid','Planos Chatcord'],['expressions','chat','Expressões']]],
  ['Administração',[['adm','shield','Painel da plataforma']]],
  ['Sessão',[['out','logout','Sair da conta']]]
 ];
@@ -19,7 +19,7 @@ function settingsShell(m){
 }
 function renderProfileOverview(b,m){
  const presence=({online:'Online',away:'Ausente',busy:'Ocupado',offline:'Offline'})[m.presence]||'Online';
- b.innerHTML=`<div class="profile-overview"><div class="profile-cover" style="${m.banner?`background-image:url(${esc(m.banner)})`:`background-color:${esc(m.color||'#187f83')}`}"></div><div class="profile-main">${av(m,m.presence)}<div class="profile-identity"><h2>${esc(m.display)} ${premiumBadge(m)}</h2><span>@${esc(m.username)}</span><small>${presence}</small></div><button class="btn profile-edit" data-sec="perfil">${ic('edit',17)} Editar perfil</button>${m.status?`<div class="profile-detail"><h3>Status</h3><p>${esc(m.status)}</p></div>`:''}${m.bio?`<div class="profile-detail"><h3>Sobre mim</h3><p>${esc(m.bio)}</p></div>`:''}</div></div>`;
+ b.innerHTML=`<section class="xp-page profile-overview"><h2>Meu perfil</h2>${profileCard(m)}<button class="btn xp-wide profile-edit" data-sec="perfil">${ic('edit',17)} Editar perfil</button><div class="xp-panel xp-control"><strong>Presença</strong><p>${presence}</p></div></section>`;
 }
 async function renderSettingsSessions(b){
  b.innerHTML='<h2>Dispositivos conectados</h2><p class="muted">Carregando sessões…</p>';
@@ -57,7 +57,7 @@ function closeMobileLayer(layer=topMobileLayer()){
  switch(layer){
   case 'tools':$('#evo-close')?.click();break;
   case 'modal':$('#ov').hidden=true;break;
-  case 'setting-page':sec='menu';drawSet();break;
+  case 'setting-page':settingsBack();break;
   case 'settings':$('#set').hidden=true;break;
   case 'members':closeMembers();break;
   case 'channels':closeDrawer();break;

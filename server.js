@@ -73,7 +73,7 @@ async function body(r,isUpload){
  return Buffer.concat(chunks,n);
 }
 route('GET','/api/upload-config',()=>({maxBytes:MAX_UPLOAD_BYTES,maxMB:MAX_UPLOAD_MB,storage:process.env.DATABASE_URL?'postgres':'local',note:'Anexos sem limite exigem armazenamento de objetos e cotas de provedor.'}));
-route('GET','/api/build',()=>({version:'24.1',androidScreenShareProtocol:3,uploadMaxBytes:MAX_UPLOAD_BYTES}));
+route('GET','/api/build',()=>({version:'24.2',androidScreenShareProtocol:3,uploadMaxBytes:MAX_UPLOAD_BYTES}));
 const tries=new Map();
 const testMail=()=>process.env.NODE_ENV==='test'&&!!process.env.MAIL_TEST_SINK;
 const emailReady=()=>testMail()||mailProviderReady();
@@ -212,6 +212,19 @@ route('POST','/api/servers/:sid/members/:uid/:act',({u,p,b})=>{need(u);const sid
 // ---- mensagens
 const MSG='select m.id,m.cid,m.text,m.att,m.fname,m.reply,m.edited,m.pinned,m.created,u.id uid,u.display,u.username,u.avatar,u.color,u.premium_until,r.text rtext,ru.display rname from messages m join users u on u.id=m.uid left join messages r on r.id=m.reply left join users ru on ru.id=r.uid';
 route('GET','/api/channels/:id/messages',({u,p})=>{need(u);const c=chan(p.id);if(!roleOf(u.id,c.sid))ERR('Sem acesso',403);const rows=q(MSG+' where m.cid=? order by m.id desc limit 100',c.id).reverse();const rr=q('select r.mid,r.emoji,count(*) n,max(case when r.uid=? then 1 else 0 end) mine from message_reactions r join messages m on m.id=r.mid where m.id in (select id from messages where cid=? order by id desc limit 100) group by r.mid,r.emoji',u.id,c.id);const by=new Map();for(const x of rr){if(!by.has(x.mid))by.set(x.mid,[]);by.get(x.mid).push({emoji:x.emoji,count:Number(x.n),mine:!!x.mine})}return rows.map(x=>({...x,premium:premium(x),premium_until:undefined,reactions:by.get(x.id)||[]}))});
+// Search complete channel history, including message text, authors, attachments and pins.
+route('GET','/api/channels/:id/search',({u,p,url})=>{
+ need(u);rate(u.id,'channel-search',60,60000);const c=chan(p.id);if(!roleOf(u.id,c.sid))ERR('Sem acesso',403);
+ const kind=url.searchParams.get('kind')||'all',term=String(url.searchParams.get('q')||'').trim().slice(0,100),before=Number(url.searchParams.get('before')||0);
+ if(!['all','files','pins'].includes(kind)||!Number.isSafeInteger(before)||before<0)ERR('Filtro inválido');
+ let sql=MSG+' where m.cid=?',args=[c.id];
+ if(kind==='files')sql+=" and m.att is not null and m.att<>''";
+ if(kind==='pins')sql+=' and m.pinned=1';
+ if(before){sql+=' and m.id<?';args.push(before)}
+ if(term){const pattern='%'+term.replace(/[!%_]/g,x=>'!'+x)+'%';sql+=" and (lower(m.text) like lower(?) escape '!' or lower(m.fname) like lower(?) escape '!' or lower(u.display) like lower(?) escape '!' or lower(u.username) like lower(?) escape '!')";args.push(pattern,pattern,pattern,pattern)}
+ const rows=q(sql+' order by m.id desc limit 31',...args),items=rows.slice(0,30);
+ return{items:items.map(x=>({...x,premium:premium(x),premium_until:undefined})),next:rows.length>30?items[items.length-1].id:null};
+});
 route('GET','/api/channels/:id/pins',({u,p})=>{
  need(u);const c=chan(p.id);if(!roleOf(u.id,c.sid))ERR('Sem acesso',403);
  return q(MSG+' where m.cid=? and m.pinned=1 order by m.id desc limit 50',c.id).map(x=>({...x,premium:premium(x),premium_until:undefined}));

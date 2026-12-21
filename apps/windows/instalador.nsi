@@ -31,7 +31,7 @@ Section "Chatcord" SEC_MAIN
   CreateShortcut "$SMPROGRAMS\Chatcord\Desinstalar Chatcord.lnk" "$INSTDIR\Desinstalar.exe"
   CreateShortcut "$DESKTOP\Chatcord.lnk" "$INSTDIR\Chatcord.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Chatcord" "DisplayName" "Chatcord"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Chatcord" "DisplayVersion" "1.6.0"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Chatcord" "DisplayVersion" "2.4.0"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Chatcord" "Publisher" "Chatcord"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Chatcord" "UninstallString" '$\"$INSTDIR\Desinstalar.exe$\"'
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Chatcord" "NoModify" 1

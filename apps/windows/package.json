@@ -1,10 +1,10 @@
 {
   "name": "chatcord-desktop",
   "productName": "Chatcord",
-  "version": "1.6.0",
+  "version": "2.4.0",
   "private": true,
   "main": "main.cjs",
-  "description": "Aplicativo de comunicação Chatcord para Windows",
+  "description": "Aplicativo de comunica\u00e7\u00e3o Chatcord para Windows",
   "scripts": {
     "start": "electron .",
     "dist:win": "electron-builder --win nsis --x64"

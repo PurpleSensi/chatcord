@@ -1,6 +1,7 @@
 const {app, BrowserWindow, shell, session, desktopCapturer, dialog, Menu, ipcMain} = require('electron');
-const APP_URL = 'https://chatcord1.onrender.com/';
-const ORIGIN = new URL(APP_URL).origin;
+const APP_URL = 'https://chatcord-edge.zinock799.workers.dev/';
+const FALLBACK_URL = 'https://chatcord1.onrender.com/';
+const ORIGINS = new Set([new URL(APP_URL).origin,new URL(FALLBACK_URL).origin]);
 app.setName('Chatcord');
 if(process.platform==='win32')app.setAppUserModelId('com.chatcord.desktop');
 let win, choosing=false;
@@ -28,7 +29,7 @@ function selectSource(sources){
   view.loadFile(__dirname+'/picker.html').catch(()=>{if(!view.isDestroyed())view.close()});
  });
 }
-function trusted(url){try{return new URL(url).origin===ORIGIN}catch{return false}}
+function trusted(url){try{return ORIGINS.has(new URL(url).origin)}catch{return false}}
 app.whenReady().then(()=>{
   session.defaultSession.setPermissionRequestHandler((contents,permission,callback,details)=>{
     callback(!!contents && trusted(contents.getURL()) && (!details.requestingUrl||trusted(details.requestingUrl)) && ['media','microphone','camera','notifications','fullscreen','display-capture'].includes(permission));
@@ -46,22 +47,25 @@ app.whenReady().then(()=>{
       if(items.length&&win)chosen=await selectSource(items);
       if(!win||win.isDestroyed()||request.frame!==win.webContents.mainFrame||!trusted(win.webContents.getURL()))chosen=null;
     }catch{chosen=null}finally{choosing=false}
-    callback(chosen?{video:chosen}:{});
+    callback(chosen?{video:chosen,...(request.audioRequested&&process.platform==='win32'?{audio:'loopback'}:{})}:{});
   },{useSystemPicker:true});
   win=new BrowserWindow({icon:__dirname+'/assets/chatcord.ico',width:1360,height:820,minWidth:380,minHeight:520,backgroundColor:'#18191f',autoHideMenuBar:true,show:false,webPreferences:{preload:__dirname+'/preload.cjs',contextIsolation:true,nodeIntegration:false,sandbox:true,webSecurity:true,backgroundThrottling:false}});
   win.once('ready-to-show',()=>win.show());
   win.webContents.setWindowOpenHandler(({url})=>{if(trusted(url)){win.loadURL(url)}else if(/^https:\/\//.test(url))shell.openExternal(url);return {action:'deny'}});
   win.webContents.on('will-navigate',(event,url)=>{if(!trusted(url)){event.preventDefault();if(/^https:\/\//.test(url))shell.openExternal(url)}});
+  win.webContents.on('will-redirect',(event,url)=>{if(!trusted(url))event.preventDefault()});
   win.webContents.on('will-attach-webview',e=>e.preventDefault());
   win.webContents.on('render-process-gone',()=>{dialog.showMessageBox(win,{type:'warning',message:'A janela teve um problema. Reinicie o Chatcord.'})});
   win.webContents.on('before-input-event',(e,key)=>{
     if(key.type==='keyDown'&&key.key==='F11'&&win){e.preventDefault();win.setFullScreen(!win.isFullScreen())}
   });
-  const load=()=>win?.loadURL(APP_URL).catch(async()=>{
+  const load=async()=>{try{await win?.loadURL(APP_URL);return}catch(e){if(String(e.message).includes('CERT')||String(e.message).includes('SSL'))return fail();}
+    try{await win?.loadURL(FALLBACK_URL);return}catch{}return fail();};
+  const fail=async()=>{
     if(!win||win.isDestroyed())return;
     const {response}=await dialog.showMessageBox(win,{type:'warning',message:'Não foi possível conectar ao Chatcord.',buttons:['Tentar novamente','Fechar'],cancelId:1});
     if(response===0)load();else win?.close();
-  });
+  };
   load();
   win.on('closed',()=>win=null);
   Menu.setApplicationMenu(null);

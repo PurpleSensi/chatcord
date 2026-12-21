@@ -1,7 +1,7 @@
 // Chatcord mobile navigation: keep actual features accessible without stacked menus.
 const settingGroups=[
- ['Sua conta',[['overview','user','Meu perfil'],['conta','shield','Conta e senha'],['sessions','mon','Sessões e dispositivos'],['priv','shield','Privacidade']]],
- ['Preferências',[['apar','palette','Tema, cores e aparência'],['voz','headphones','Voz e vídeo'],['sis','mon','Dispositivo e diagnóstico']]],
+ ['Sua conta',[['conta','shield','Conta e senha'],['sessions','mon','Sessões e dispositivos'],['priv','shield','Privacidade']]],
+ ['Preferências',[['apar','palette','Tema do aplicativo'],['voz','headphones','Voz e vídeo'],['sis','mon','Dispositivo e diagnóstico']]],
  ['Benefícios',[['prem','grid','Chatcord Premium']]],
  ['Administração',[['adm','shield','Painel da plataforma']]],
  ['Sessão',[['out','logout','Sair da conta']]]
@@ -19,7 +19,7 @@ function settingsShell(m){
 }
 function renderProfileOverview(b,m){
  const presence=({online:'Online',away:'Ausente',busy:'Ocupado',offline:'Offline'})[m.presence]||'Online';
- b.innerHTML=`<div class="profile-overview"><div class="profile-cover" style="${m.banner?`background-image:url(${esc(m.banner)})`:`background-color:${esc(m.color||'#187f83')}`}"></div><div class="profile-main">${av(m,m.presence)}<div class="profile-identity"><h2>${esc(m.display)} ${premiumBadge(m)}</h2><span>@${esc(m.username)}</span><small>${presence}</small></div><button class="btn profile-edit" data-sec="perfil">${ic('edit',17)} Editar perfil</button>${m.status?`<div class="profile-detail"><h3>Status</h3><p>${esc(m.status)}</p></div>`:''}${m.bio?`<div class="profile-detail"><h3>Sobre mim</h3><p>${esc(m.bio)}</p></div>`:''}</div></div><div class="profile-links">${[['conta','shield','Conta e segurança'],['sessions','mon','Sessões conectadas'],['prem','grid',m.premium?'Premium ativo':'Chatcord Premium'],['priv','user','Privacidade']].map(([k,icon,label])=>`<button data-sec="${k}">${ic(icon,20)}<span>${label}</span>${ic('next',16)}</button>`).join('')}</div>`;
+ b.innerHTML=`<div class="profile-overview"><div class="profile-cover" style="${m.banner?`background-image:url(${esc(m.banner)})`:`background-color:${esc(m.color||'#187f83')}`}"></div><div class="profile-main">${av(m,m.presence)}<div class="profile-identity"><h2>${esc(m.display)} ${premiumBadge(m)}</h2><span>@${esc(m.username)}</span><small>${presence}</small></div><button class="btn profile-edit" data-sec="perfil">${ic('edit',17)} Editar perfil</button>${m.status?`<div class="profile-detail"><h3>Status</h3><p>${esc(m.status)}</p></div>`:''}${m.bio?`<div class="profile-detail"><h3>Sobre mim</h3><p>${esc(m.bio)}</p></div>`:''}</div></div>`;
 }
 async function renderSettingsSessions(b){
  b.innerHTML='<h2>Dispositivos conectados</h2><p class="muted">Carregando sessões…</p>';
@@ -94,6 +94,8 @@ function resetGesture(){
  gesture=null;
 }
 document.addEventListener('pointerdown',e=>{
+ // A real new tap is never the synthetic click of a completed swipe.
+ if(e.isPrimary)blockClickUntil=0;
  if(e.pointerType==='mouse'||innerWidth>1180||!e.isPrimary||e.target.closest('input, textarea, select, [contenteditable], audio, video'))return;
  let layer=topMobileLayer();let axis='x',sign=1,elements=[];
  if(layer==='members'&&e.target.closest('#mem'))elements=[$('#mem')];
@@ -102,7 +104,7 @@ document.addEventListener('pointerdown',e=>{
  else if(innerWidth<=700&&layer==='tools'&&e.target.closest('.evo-head')){axis='y';elements=[$('#evo-dialog')]}
  else if(innerWidth<=700&&['settings','setting-page'].includes(layer)&&e.target.closest('#settings-top')){elements=[$('#set')]}
  else if(innerWidth<=700&&layer==='private'&&e.target.closest('#dm-log,.dm-header')){elements=[$('.social-chat')]}
- else if(innerWidth<=700&&!layer&&!homeActive&&e.target.closest('#msgs,#mh,.voice-head')&&!e.target.closest('button,a,[data-msg-more]')){layer='channel-swipe';elements=[$('#main')]}
+ else if(innerWidth<=700&&!layer&&e.target.closest('#msgs,#mh,.voice-head,.social-list')&&!e.target.closest('button,a,[data-msg-more]')){layer='channel-swipe';elements=[$('#main')]}
  if(!elements.length)return;
  resetGesture();gesture={layer,axis,sign,elements,id:e.pointerId,x:e.clientX,y:e.clientY,start:performance.now(),distance:0,dragging:false};
 },{capture:true});

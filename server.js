@@ -53,14 +53,14 @@ const premium=u=>Number(u?.premium_until||0)>now();
 const basic=u=>!premium(u)&&Number(u?.basic_until||0)>now();
 const plan=u=>premium(u)?'premium':basic(u)?'basic':'free';
 const limits={free:Math.min(25,MAX_UPLOAD_MB),basic:Math.min(50,MAX_UPLOAD_MB),premium:Math.min(100,MAX_UPLOAD_MB)};
-const profilePresets={decoration:['none','halo','orbit','spark'],effect:['none','aurora','waves','starlight'],frame:['none','silver','jade','violet'],plate:['none','slate','mint','amber'],nameStyle:['none','serif','gradient','mono']};
+const profilePresets={decoration:['none','halo','orbit','spark','prism','bloom','eclipse'],effect:['none','aurora','waves','starlight','glow','mesh'],frame:['none','silver','jade','violet','copper','spectrum'],plate:['none','slate','mint','amber','glass','ink'],nameStyle:['none','serif','gradient','mono','rounded','spaced'],nameEffect:['none','glow','shadow','underline'],cardFinish:['none','vertical','split','solid'],profileTone:['none','light','dark'],bannerPosition:['none','top','bottom']};
 function profileOptions(value,user,strict=false){
  let v=value;try{if(typeof v==='string')v=JSON.parse(v)}catch{v={}};v=v&&typeof v==='object'&&!Array.isArray(v)?v:{};
  if(!premium(user)){if(strict&&Object.keys(v).some(k=>v[k]&&v[k]!=='none'))ERR('Personalização avançada exige Premium.',403);return {}}
  const o={};
  for(const [k,list] of Object.entries(profilePresets)){if(k in v){if(!list.includes(v[k])){if(strict)ERR('Estilo inválido.');continue}o[k]=v[k]}}
- for(const k of ['primary','accent'])if(k in v){if(/^#[0-9a-f]{6}$/i.test(v[k]))o[k]=v[k];else if(strict)ERR('Cor inválida.')}
- if(strict&&Object.keys(v).some(k=>!Object.hasOwn(profilePresets,k)&&!['primary','accent','tag'].includes(k)))ERR('Opção de perfil inválida.');
+ for(const k of ['primary','accent','nameColor'])if(k in v){if(typeof v[k]==='string'&&/^#[0-9a-f]{6}$/i.test(v[k]))o[k]=v[k].toLowerCase();else if(strict)ERR('Cor inválida.')}
+ if(strict&&Object.keys(v).some(k=>!Object.hasOwn(profilePresets,k)&&!['primary','accent','nameColor','tag'].includes(k)))ERR('Opção de perfil inválida.');
  if(strict&&v.tag){const id=Number(v.tag);if(!Number.isSafeInteger(id)||!roleOf(user.id,id))ERR('Escolha um servidor do qual você é membro.');const server=one('select name from servers where id=?',id);if(server){o.tag=id;o.tagLabel=server.name}}
  else if(!strict&&Number.isSafeInteger(v.tag)&&typeof v.tagLabel==='string'){o.tag=v.tag;o.tagLabel=v.tagLabel.slice(0,40)}
  return o;
@@ -95,7 +95,7 @@ async function body(r,isUpload){
 }
 route('GET','/api/upload-config',()=>({maxBytes:MAX_UPLOAD_BYTES,maxMB:MAX_UPLOAD_MB,storage:process.env.DATABASE_URL?'postgres':'local',note:'Anexos sem limite exigem armazenamento de objetos e cotas de provedor.'}));
 route('GET','/api/plans',()=>({limits,boosts:2,expressions:24}));
-route('GET','/api/build',()=>({version:'25.0',androidScreenShareProtocol:3,uploadMaxBytes:MAX_UPLOAD_BYTES}));
+route('GET','/api/build',()=>({version:'25.1',androidScreenShareProtocol:3,uploadMaxBytes:MAX_UPLOAD_BYTES}));
 const tries=new Map();
 const testMail=()=>process.env.NODE_ENV==='test'&&!!process.env.MAIL_TEST_SINK;
 const emailReady=()=>testMail()||mailProviderReady();

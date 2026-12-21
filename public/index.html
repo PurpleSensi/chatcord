@@ -47,8 +47,6 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:8px;borde
 .btn{background:var(--btn,var(--ac));box-shadow:0 0 calc(var(--fx,40)*.3px) color-mix(in srgb,var(--btn,var(--ac)) 55%,transparent)}.btn.g{background:var(--bg4);box-shadow:none}.btn.d{background:var(--rd);box-shadow:none}
 .sv.on{box-shadow:0 0 0 2px var(--bg0),0 0 0 4px var(--ac),0 0 calc(var(--fx,40)*.4px) var(--ac)}
 @keyframes slide{to{background-position:300% 0}}
-.rgb-btn .btn:not(.g):not(.d),.rgb-logo .logo,.rgb-rail .sv.on,.rgb-tiles .tile.sp{background:var(--rgbg)!important;background-size:300% 100%;animation:slide var(--spd,6s) linear infinite;filter:drop-shadow(0 0 calc(var(--glow,50)*.2px) var(--ac))}
-.rgb-tiles .tile.sp{box-shadow:0 0 0 3px #fff4}
 #main{position:relative}.ch{display:flex;align-items:center}.bg{background:var(--hi,var(--ac2));color:#001;border-radius:10px;padding:0 7px;font-size:12px;font-weight:700}.vu{padding:2px 10px 2px 38px;color:var(--mu);font-size:13px}
 .m{position:relative}.act{position:absolute;right:12px;top:-14px;background:var(--bg4);border:1px solid var(--ln);border-radius:9px;display:none}.m:hover .act,.dev-mobile .act{display:flex}
 .rq{border-left:3px solid var(--ac);padding:2px 8px;color:var(--mu);font-size:13px;margin:3px 0;background:var(--bg3);border-radius:0 8px 8px 0}.fc{display:inline-flex;gap:8px;align-items:center;background:var(--bg3);padding:8px 12px;border-radius:10px;color:var(--tx);text-decoration:none;margin-top:4px;border:1px solid var(--ln)}
@@ -316,7 +314,7 @@ body{font-family:Inter,'Segoe UI',ui-sans-serif,system-ui,sans-serif;letter-spac
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 @media(max-width:1000px){#app{grid-template-columns:70px 230px minmax(0,1fr)}}
 @media(max-width:700px){#app{grid-template-columns:52px minmax(0,1fr)!important}#main{min-width:0}#msgs{padding:7px 4px}#in{margin:0 10px 10px}#sb{padding:22px 18px}#sb .tr{grid-template-columns:105px 44px minmax(80px,1fr)}#set nav{padding:9px}#rail{gap:8px}}
-</style><link rel="stylesheet" href="/studio.css"><link rel="stylesheet" href="/orbit.css"><link rel="stylesheet" href="/motion.css"><link rel="stylesheet" href="/evolution.css?v=241"><link rel="stylesheet" href="/navigation.css?v=242"></head><body>
+</style><link rel="stylesheet" href="/studio.css"><link rel="stylesheet" href="/orbit.css"><link rel="stylesheet" href="/motion.css"><link rel="stylesheet" href="/evolution.css?v=243"><link rel="stylesheet" href="/navigation.css?v=243"><link rel="stylesheet" href="/themes.css?v=243"></head><body>
 <div id="auth" hidden><form id="af" class="auth-card"><h1>Chatcord</h1><h2 id="at"></h2><p class="auth-sub" id="auth-sub"></p>
 <div id="f0"><label for="auth-email">E-mail</label><input id="auth-email" name="email" type="email" autocomplete="email"></div>
 <div id="fdisplay" hidden><label for="auth-display">Nome exibido <small>(opcional)</small></label><input id="auth-display" name="display" maxlength="32" autocomplete="nickname"></div>
@@ -349,27 +347,7 @@ function openMembers(){if(innerWidth>1180)return;closeDrawer();$('#app').classLi
 function toggleMembers(){ $('#app').classList.contains('sm')?closeMembers():openMembers() }
 function toggleDrawer(){document.getElementById('side')?.classList.contains('open')?closeDrawer():openDrawer()}
 devClass();addEventListener('resize',devClass);addEventListener('orientationchange',devClass);
-const DEF={mode:'dark',ac:'#187f83',ac2:'#5dd5cc',btn:'#187f83',hi:'#5dd5cc',menu:'',sel:'',fx:0,rgb:0,speed:6,glow:15,cols:['#187f83','#5dd5cc','#e6b565'],rgbOn:['btn'],combos:[]};
-const PRE=[['Aurora','#187f83','#5dd5cc'],['Oceano','#2679dc','#69b5f7'],['Esmeralda','#178a65','#51c9a5'],['Rubi','#d14b6f','#ff9aa6'],['Âmbar','#bc8226','#f4ba65'],['Grafite','#65738e','#a9b5c9']];
-const mk=t=>{const o={...DEF,...(t&&typeof t==='object'?t:{})};o.cols=Array.isArray(o.cols)?[...o.cols]:[...DEF.cols];o.rgbOn=Array.isArray(o.rgbOn)?[...o.rgbOn]:[];o.combos=Array.isArray(o.combos)?o.combos.map(c=>({...c})):[];o.mode=['dark','light'].includes(o.mode)?o.mode:'dark';return o};let TH=mk(),lt=0,pt;
-function hexOf(v){const d=document.createElement('div');d.style.color=v;if(!d.style.color)return null;document.body.append(d);const c=getComputedStyle(d).color;d.remove();const m=c.match(/\d+(\.\d+)?/g);return m?'#'+m.slice(0,3).map(n=>Math.round(+n).toString(16).padStart(2,'0')).join(''):null}
-function applyTheme(t){const r=document.documentElement,s=r.style,T=mk(t);r.dataset.theme=T.mode;for(const k of ['ac','ac2','hi','menu','sel'])T[k]?s.setProperty('--'+k,T[k]):s.removeProperty('--'+k);s.setProperty('--btn',T.btn||T.ac);
- s.setProperty('--fx',T.fx);s.setProperty('--glow',T.glow);s.setProperty('--spd',T.speed+'s');s.setProperty('--rgbg',`linear-gradient(90deg,${[...T.cols,T.cols[0]||'#8b5cff'].join(',')})`);
- for(const k of ['btn','rail','tiles','logo'])r.classList.toggle('rgb-'+k,!!T.rgb&&T.rgbOn.includes(k))}
-function themeUI(b){const row=(k,l)=>`<div class="tr"><span>${l}</span><input type="color" data-tc="${k}" value="${TH[k]||'#1b1b2d'}"><input data-tt="${k}" value="${TH[k]||''}" placeholder="#hex, rgb() ou hsl()"></div>`;
- b.innerHTML=`<h2>Aparência e cores</h2><p style="color:var(--mu)">Escolha uma paleta, personalize e salve na sua conta. As cores serão aplicadas ao entrar no Chatcord pela web, Windows ou Android.</p><p class="theme-save-state" id="theme-save-state" role="status">Alterações são visualizadas antes de salvar.</p>
- <label>Tema</label><select id="th"><option value="dark" ${TH.mode=='dark'?'selected':''}>Escuro</option><option value="light" ${TH.mode=='light'?'selected':''}>Claro</option></select>
- <label>Paletas prontas</label><div class="pal">${PRE.map(([n,a,c],i)=>`<button class="sw2" data-pre="${i}" title="${n}" style="background:linear-gradient(135deg,${a},${c})"></button>`).join('')}</div>
- <label>Cores</label>${row('ac','Principal')}${row('ac2','Secundária')}${row('btn','Botões')}${row('hi','Destaques')}${row('menu','Menus')}${row('sel','Selecionados')}
- <label>Intensidade dos efeitos: <span id="fxv">${TH.fx}</span></label><input type="range" id="fx" min="0" max="100" value="${TH.fx}">
- <label>Combinações salvas</label><div class="pal">${TH.combos.map((c,i)=>`<span class="chip"><button data-cb="${i}">${esc(c.n)}</button><button class="ib" data-cx="${i}" title="Remover" style="width:26px;height:26px">${ic('x',12)}</button></span>`).join('')||'<small style="color:var(--mu)">Nenhuma</small>'}</div>
- <div style="display:flex;gap:8px;margin-top:8px"><input id="cbn" placeholder="Nome da combinação" maxlength="20"><button class="btn g" id="cbs" style="white-space:nowrap">Salvar atual</button></div>
- <h3>Modo RGB Neon</h3><div class="sw"><span>Ativar animação RGB</span><input type="checkbox" id="rg" ${TH.rgb?'checked':''}></div>
- <label>Duração do ciclo: <span id="spv">${TH.speed}</span> s</label><input type="range" id="sp" min="1" max="30" value="${TH.speed}">
- <label>Brilho: <span id="glv">${TH.glow}</span></label><input type="range" id="gl" min="0" max="100" value="${TH.glow}">
- <label>Cores da animação</label><div class="pal">${TH.cols.map((c,i)=>`<input type="color" data-rc="${i}" value="${c}">`).join('')}<button class="btn g" id="rca" title="Adicionar cor">${ic('plus',16)}</button><button class="btn g" id="rcr" title="Remover cor">${ic('x',16)}</button></div>
- <label>Aplicar em</label>${[['btn','Botões'],['rail','Servidor selecionado'],['tiles','Quem está falando'],['logo','Logo']].map(([k,l])=>`<div class="sw"><span>${l}</span><input type="checkbox" data-ro="${k}" ${TH.rgbOn.includes(k)?'checked':''}></div>`).join('')}
- <div class="row"><button class="btn g" id="trs">Restaurar padrão</button><button class="btn" id="tsv">Salvar aparência</button></div>`}
+let lt=0,pt;
 function sysUI(b){const o=v=>v?'Disponível':'Indisponível';b.innerHTML=`<h2>Dispositivo e compatibilidade</h2><table><tr><td>Sistema</td><td>${CAP.os}</td></tr><tr><td>Tipo de aparelho</td><td>${CAP.kind()}</td></tr><tr><td>Tela</td><td>${screen.width}x${screen.height}, janela ${innerWidth}x${innerHeight}, ${innerWidth>innerHeight?'paisagem':'retrato'}</td></tr><tr><td>Navegador</td><td>${CAP.browser}</td></tr><tr><td>Conexão segura (HTTPS)</td><td>${o(CAP.secure)}</td></tr><tr><td>Microfone e câmera</td><td>${o(CAP.media)}</td></tr><tr><td>Compartilhar tela</td><td>${nativeBridge()?'Android nativo (MediaProjection)':o(CAP.screen)}</td></tr><tr><td>Escolher saída de áudio</td><td>${o(CAP.sink)}</td></tr><tr><td>WebRTC</td><td>${o(CAP.webrtc)}</td></tr><tr><td>Notificações</td><td>${CAP.notif?Notification.permission:'Indisponível'}</td></tr></table>${CAP.notif&&Notification.permission=='default'?'<div class="row"><button class="btn" id="np">Ativar notificações</button></div>':''}`}
 function drawTyp(){const t=S.typ[S.cid]||{},n=Object.values(t).filter(v=>Date.now()-v.t<4000).map(v=>v.n);$('#ty').textContent=n.length?(n.length>2?'Várias pessoas estão digitando...':n.join(' e ')+(n.length>1?' estão digitando...':' está digitando...')):''}setInterval(drawTyp,1500);
 function drawRp(){const r=S.reply;$('#rp').hidden=!r;if(r)$('#rp').innerHTML=`<span>Respondendo a <b>${esc(r.display)}</b>: ${esc((r.text||'Anexo').slice(0,60))}</span><button type="button" class="ib" id="rpx">${ic('x',16)}</button>`}
@@ -382,21 +360,16 @@ function gotMsg(m){const mine=m.uid==S.me.id,here=m.cid==S.cid && canChat();
  if(S.typ[m.cid])delete S.typ[m.cid][m.uid];drawTyp()}
 document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
  if(d.pv&&V){V.vol[d.pv]=+t.value;t.closest('.tile').querySelector('audio').volume=+t.value*(pref.vol??1)}
- else if(d.tc){TH[d.tc]=t.value;t.nextElementSibling.value=t.value;applyTheme(TH);markThemeDirty()}
- else if(d.rc){TH.cols[+d.rc]=t.value;applyTheme(TH);markThemeDirty()}
- else if(t.id=='fx'||t.id=='sp'||t.id=='gl'){TH[{fx:'fx',sp:'speed',gl:'glow'}[t.id]]=+t.value;const l=$('#'+{fx:'fxv',sp:'spv',gl:'glv'}[t.id]);if(l)l.textContent=t.value;applyTheme(TH);markThemeDirty()}
  else if(t.id=='txt'&&S.cid&&Date.now()-lt>2500){lt=Date.now();wsend({t:'typing',cid:S.cid})}});
 document.addEventListener('change',e=>{const t=e.target,d=t.dataset;if(t.id==='sounds'){pref.sounds=t.checked;localStorage.setItem('pref',JSON.stringify(pref));if(t.checked)callSound('join',true);return;} 
- if(d.tt){const x=hexOf(t.value);if(x)TH[d.tt]=x;else if(!t.value&&(d.tt=='menu'||d.tt=='sel'))TH[d.tt]='';else toast('Cor inválida');applyTheme(TH);if($('#sb'))themeUI($('#sb'));markThemeDirty()}
- else if(t.id=='rg'){TH.rgb=t.checked?1:0;applyTheme(TH);markThemeDirty()}
- else if(d.ro){TH.rgbOn=t.checked?[...new Set([...TH.rgbOn,d.ro])]:TH.rgbOn.filter(k=>k!=d.ro);applyTheme(TH)}});
+});
 let T0;const toast=t=>{const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(T0);T0=setTimeout(()=>e.hidden=true,3500)};
 const api=(m,u,b)=>fetch('/api'+u,{method:m,headers:{'content-type':'application/json'},body:b&&JSON.stringify(b)}).then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Erro');return j});
 let uploadLimitBytes=25*1024*1024;
 async function loadUploadLimit(){try{const r=await fetch('/api/upload-config');if(r.ok){const j=await r.json();if(Number.isSafeInteger(j.maxBytes)&&j.maxBytes>0)uploadLimitBytes=j.maxBytes}}catch(e){console.warn('Configuração de anexos indisponível',e)}}
 loadUploadLimit();
 const upf=async f=>{if(!f)throw new Error('Escolha um arquivo');if(f.size>uploadLimitBytes)throw new Error('Arquivo maior que o limite do servidor: '+Math.round(uploadLimitBytes/1048576)+' MB');const r=await fetch('/api/upload',{method:'POST',headers:{'content-type':'application/octet-stream','x-filename':encodeURIComponent(f.name)},body:f});const j=await r.json();if(!r.ok)throw new Error(j.error);return j},up=async f=>(await upf(f)).url;
-function markThemeDirty(){const e=$('#theme-save-state');if(e)e.textContent='● Alterações não salvas. Clique em Salvar aparência.'}
+
 let S={me:null,sv:[],sid:0,cid:0,msgs:[],mem:[],un:{},occ:{},typ:{},reply:null},ws,myId,V=null,pref=(()=>{try{return JSON.parse(localStorage.getItem('pref')||'{"vol":1}')}catch{return{vol:1}}})();
 function applyPref(){localStorage.setItem('pref',JSON.stringify(pref))}applyPref();
 const inviteCode=v=>{try{const u=new URL(String(v||''),location.href);const m=u.pathname.match(/^\/invite\/([a-f0-9]{8})\/?$/i);return m?m[1]:String(v||'').trim().match(/^[a-f0-9]{8}$/i)?.[0]||''}catch{return ''}};
@@ -424,7 +397,7 @@ $('#af').onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new Fo
  if(mode==='reset'){await api('POST','/reset',{email:d.email,code:d.code,password:d.password});mode='login';$('#auth-password').value='';authUI();toast('Senha alterada. Entre com a nova senha.');return}
  await api('POST',mode==='login'?'/login':'/register',d);boot()
  }catch(x){toast(x.message)}finally{btn.disabled=false}};
-async function boot(){try{S.me=await api('GET','/me')}catch{return authUI()}TH=mk(S.me.theme);applyTheme(TH);if(!CAP.secure)setTimeout(()=>toast('Use HTTPS para liberar microfone, câmera e tela.'),1500);$('#auth').hidden=true;$('#app').hidden=false;if(qs.get('verified')){toast(qs.get('verified')=='1'?'E-mail confirmado.':'Link de confirmação inválido.');history.replaceState(null,'','/')}await loadSv();connect();const pending=inviteCode(location.pathname);if(pending)try{await joinInvite(pending)}catch(e){toast('Convite: '+e.message)}}
+async function boot(){try{S.me=await api('GET','/me')}catch{return authUI()}applyAccountTheme();if(!CAP.secure)setTimeout(()=>toast('Use HTTPS para liberar microfone, câmera e tela.'),1500);$('#auth').hidden=true;$('#app').hidden=false;if(qs.get('verified')){toast(qs.get('verified')=='1'?'E-mail confirmado.':'Link de confirmação inválido.');history.replaceState(null,'','/')}await loadSv();if(!S.sv.length)openHome();connect();const pending=inviteCode(location.pathname);if(pending)try{await joinInvite(pending)}catch(e){toast('Convite: '+e.message)}}
 
 setInterval(()=>{if(S.me&&S.cid&&canChat()&&!document.hidden){const cid=S.cid;api('GET','/channels/'+cid+'/messages').then(ms=>{if(S.cid!==cid)return;const prev=JSON.stringify(S.msgs.map(x=>[x.id,x.edited,x.text,x.pinned,x.reactions,x.avatar,x.premium]));const next=JSON.stringify(ms.map(x=>[x.id,x.edited,x.text,x.pinned,x.reactions,x.avatar,x.premium]));if(prev!==next){S.msgs=ms;drawMsgs(true)}}).catch(()=>{})}},7000);
 // ---- websocket
@@ -467,7 +440,7 @@ const cur=()=>S.sv.find(s=>s.id==S.sid),chn=()=>cur()?.channels.find(c=>c.id==S.
 async function loadSv(keep){S.sv=await api('GET','/servers');if(!cur())S.sid=S.sv[0]?.id||0;if(!chn())S.cid=cur()?.channels.find(c=>c.type=='text')?.id||0;draw();if(S.sid){const sid=S.sid;const [ms,occ]=await Promise.all([api('GET','/servers/'+sid+'/members'),api('GET','/servers/'+sid+'/voice')]);if(S.sid!==sid)return;S.mem=ms;S.occ=occ;drawMem();draw()}if(S.cid&&chn()?.type=='text'&&!keep)loadMsgs()}
 async function loadMsgs(){const cid=S.cid;const ms=await api('GET','/channels/'+cid+'/messages');if(S.cid===cid&&canChat()){S.msgs=ms;drawMsgs()}}
 function draw(){const s=cur();syncPanels();
- $('#rail').innerHTML=`<button class="sv home-button ${homeActive?'on':''}" id="social-open" title="Conversas e amigos" aria-label="Conversas e amigos" ${homeActive?'aria-current="page"':''}><img src="/icon-192.png" alt=""></button>`+S.sv.map(x=>`<button class="sv ${!homeActive&&x.id==S.sid?'on':''}" data-sv="${x.id}" title="${esc(x.name)}">${x.icon?`<img src="${esc(x.icon)}">`:esc(x.name[0].toUpperCase())}</button>`).join('')+`<button class="sv" id="addsv" title="Criar ou entrar">${ic('plus',22)}</button>`;
+ drawRail();
  $('#mav').outerHTML=av(S.me,S.me.presence).replace('class="av"','class="av" id="mav" role="button" tabindex="0" aria-label="Meu perfil"');$('#mnm').innerHTML=`${esc(S.me.display)} ${premiumBadge(S.me)}<small>@${esc(S.me.username)}</small>`;
  syncHomeChrome();if(!s){$('#sn').textContent='Sem servidores';$('#chs').innerHTML='<p style="padding:14px;color:var(--mu)">Crie um servidor ou entre com um código de convite.</p>';$('#msgs').innerHTML='';$('#mt').textContent=homeActive?'Conversas':'';return}
  $('#sn').textContent=s.name;const cats=[...new Set(s.channels.map(c=>c.cat))];
@@ -663,7 +636,7 @@ async function vleave(){
  $('#tiles').classList.remove('is-focused');$('#tiles').innerHTML='';$('#ctl').innerHTML='';callStatus('');draw()
 }
 // ---- configurações
-const SEC={menu:'Configurações',overview:'Meu perfil',social:'Amigos e conversas',conta:'Conta e segurança',perfil:'Editar perfil',priv:'Privacidade',apar:'Aparência',voz:'Voz e vídeo',sis:'Dispositivo',sessions:'Sessões e dispositivos',prem:'Chatcord Premium',adm:'Administração'};let sec='menu',draft={};
+const SEC={menu:'Configurações',overview:'Meu perfil',social:'Amigos e conversas',conta:'Conta e segurança',perfil:'Editar perfil',priv:'Privacidade',apar:'Tema do aplicativo',voz:'Voz e vídeo',sis:'Dispositivo',sessions:'Sessões e dispositivos',prem:'Chatcord Premium',adm:'Administração'};let sec='menu',draft={};
 function openSet(s='menu'){if(s==='social'){openHome();return}closeDrawer();closeMembers();sec=s;draft={};$('#set').hidden=false;drawSet()}
 function drawSet(){const m=S.me;settingsShell(m);
  const b=$('#sb'),I=(k,l,t='text',v=m[k]??'')=>`<label>${l}</label><input data-k="${k}" type="${t}" value="${esc(v)}">`;
@@ -672,7 +645,7 @@ function drawSet(){const m=S.me;settingsShell(m);
 
  else if(sec=='perfil'){const d={...m,...draft};b.innerHTML=`<h2>Perfil principal</h2>${card(d)}${I('display','Nome de exibição')}<label>Biografia</label><textarea data-k="bio" rows="3">${esc(d.bio)}</textarea>${I('status','Status personalizado')}<label>Presença</label><select data-k="presence">${[['online','Online'],['away','Ausente'],['busy','Ocupado']].map(([k,l])=>`<option value="${k}" ${d.presence==k?'selected':''}>${l}</option>`).join('')}</select><label>Cor do perfil</label><input type="color" data-k="color" value="${esc(d.color)}" style="height:42px;padding:4px"><label>Foto de perfil (PNG, JPG, WebP; GIF com Premium)</label><input type="file" accept="image/*" data-up="avatar"><label>Banner (PNG, JPG, WebP; animações com Premium)</label><input type="file" accept="image/*" data-up="banner"><div class="row"><button class="btn" id="sv">Salvar perfil</button></div>`}
  else if(sec=='conta')b.innerHTML=`<h2>Conta</h2><div class="account-info"><h3>Informações da conta</h3><div><b>Nome de usuário</b><span>@${esc(m.username)} <button class="btn g" id="edit-username">Editar</button></span></div><div><b>Nome exibido</b><span>${esc(m.display)}</span></div><div><b>E-mail</b><span>${esc(m.email)} ${m.verified?'✓':'(não confirmado)'}</span></div></div><h3>Senha e segurança</h3><p class="account-note">Atualize sua senha para manter sua conta protegida.</p><h3>Alterar senha</h3><label>Senha atual</label><input id="po" type="password"><label>Nova senha</label><input id="pn" type="password"><div class="row"><button class="btn" id="cp">Alterar senha</button></div><h3>Excluir conta</h3><p style="color:var(--mu)">Apaga sua conta e os servidores que você criou. Não dá para desfazer.</p><label>Confirme sua senha</label><input id="pd" type="password"><div class="row"><button class="btn d" id="dc">Excluir minha conta</button></div>`;
- else if(sec=='prem')b.innerHTML=`<div class="premium-hero"><h2>Chatcord Premium</h2><p>${m.premium?'Ativo até '+new Date(m.premium_until).toLocaleDateString('pt-BR'):'Seu plano ainda não está ativo.'}</p></div><div class="feature-grid"><article><strong>Perfil animado</strong><p>Fotos e banners animados para dar vida ao perfil.</p></article><article><strong>Distintivo Premium</strong><p>Identificação no perfil, nos membros e nas mensagens.</p></article><article><strong>Controle de aparência</strong><p>Defina suas cores, tema e combinações. Disponível também no plano gratuito.</p></article><article><strong>Benefício sincronizado</strong><p>Ativação pela administração, válida na Web, Android e Windows.</p></article></div><p class="muted">Atualmente o plano é concedido pela administração. Não há cobrança automática.</p>`;
+ else if(sec=='prem')b.innerHTML=`<div class="premium-hero"><h2>Chatcord Premium</h2><p>${m.premium?'Ativo até '+new Date(m.premium_until).toLocaleDateString('pt-BR'):'Seu plano ainda não está ativo.'}</p></div><div class="feature-grid"><article><strong>Perfil animado</strong><p>Fotos e banners animados para dar vida ao perfil.</p></article><article><strong>Distintivo Premium</strong><p>Identificação no perfil, nos membros e nas mensagens.</p></article><article><strong>Temas exclusivos</strong><p>Altere o visual completo do Chatcord com temas Premium.</p></article><article><strong>Benefício sincronizado</strong><p>Ativação pela administração, válida na Web, Android e Windows.</p></article></div><p class="muted">Atualmente o plano é concedido pela administração. Não há cobrança automática.</p>`;
  else if(sec=='priv')b.innerHTML=`<h2>Privacidade</h2><div class="sw"><span>Ocultar meu status online<br><small style="color:var(--mu)">Os outros me veem como offline</small></span><input type="checkbox" id="ho" ${m.hide_online?'checked':''}></div>`;
  else if(sec=='apar')themeUI(b);
  else if(sec=='sis')sysUI(b);
@@ -707,14 +680,7 @@ else if(c('#vc'))vcam();else if(c('#vs'))vscr();else if(c('#vl'))vleave();
  else if(c('#modal-dismiss')||t===$('#ov'))$('#ov').hidden=true;
  else if(x=c('[data-vm]'))wsend({t:'vmute',to:x.dataset.vm})
  else if(c('#np'))Notification.requestPermission().then(()=>drawSet())
- else if(x=c('[data-pre]')){const p=PRE[x.dataset.pre];Object.assign(TH,{ac:p[1],btn:p[1],ac2:p[2],hi:p[2]});applyTheme(TH);themeUI($('#sb'));markThemeDirty()}
- else if(x=c('[data-cb]')){const {n,...cc}=TH.combos[x.dataset.cb];Object.assign(TH,cc);applyTheme(TH);themeUI($('#sb'));markThemeDirty()}
- else if(x=c('[data-cx]')){TH.combos.splice(+x.dataset.cx,1);themeUI($('#sb'))}
- else if(c('#cbs')){if(TH.combos.length>=8)return toast('Limite de 8 combinações');const {ac,ac2,btn,hi,menu,sel}=TH;TH.combos.push({n:$('#cbn').value.trim()||'Minha combinação',ac,ac2,btn,hi,menu,sel});themeUI($('#sb'))}
- else if(c('#rca')){if(TH.cols.length<6){TH.cols.push('#ffffff');applyTheme(TH);themeUI($('#sb'));markThemeDirty()}}
- else if(c('#rcr')){if(TH.cols.length>2){TH.cols.pop();applyTheme(TH);themeUI($('#sb'));markThemeDirty()}}
- else if(c('#trs')){TH=mk();applyTheme(TH);themeUI($('#sb'));markThemeDirty()}
- else if(c('#tsv')){const b=$('#tsv');b.disabled=true;try{S.me=await api('PATCH','/me',{theme:TH});TH=mk(S.me.theme);applyTheme(TH);const st=$('#theme-save-state');if(st)st.textContent='✓ Aparência salva e sincronizada com sua conta.';toast('Aparência salva em todas as plataformas')}finally{b.disabled=false}}
+
  else if(c('#att'))$('#fl').click();
  else if(c('#mb'))toggleDrawer(); else if(c('#drawer-backdrop')||c('#channels-close'))closeDrawer();
  else if(c('#addsv'))modal('Servidor',`<label>Criar um servidor</label><input id="n1" placeholder="Nome do servidor" maxlength="40"><label>Ou entrar com um convite</label><input id="n2" placeholder="Cole o link ou código do convite">`,async()=>{const n=$('#n1').value.trim(),k=$('#n2').value.trim();if(k){const code=inviteCode(k);if(!code)throw new Error('Link ou código de convite inválido');const s=await api('POST','/join/'+code);S.sid=s.id}else if(n){const s=await api('POST','/servers',{name:n});S.sid=s.id}else return false;leaveHome();S.cid=0;await loadSv();if(innerWidth<=700)openDrawer()},'Continuar');
@@ -748,7 +714,7 @@ document.addEventListener('keydown',e=>{if(!V||!(e.ctrlKey||e.metaKey)||!e.shift
  const k=e.key.toLowerCase();if(k==='m'){e.preventDefault();$('#vm')?.click()}else if(k==='d'){e.preventDefault();$('#vd')?.click()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeDrawer();if(!$('#ov').hidden)$('#ov').hidden=true}});
 async function sendAttachment(f){
- if(!canChat())return toast('Selecione um canal primeiro.');const cid=S.cid,reply=S.reply?.id;
+ if(homeActive||!canChat())return toast('Selecione um canal do servidor para enviar arquivos.');const cid=S.cid,reply=S.reply?.id;
  const status=$('#upload-state'),btn=$('#att');btn.disabled=true;status.hidden=false;status.textContent='Enviando '+f.name+'...';
  try{const a=await upf(f);const m=await api('POST','/channels/'+cid+'/messages',{text:'',att:a.url,fname:a.name,reply});if(S.cid===cid){gotMsg(m);S.reply=null;drawRp()}status.textContent='Anexo enviado: '+a.name;toast('Anexo enviado!')}
  catch(e){status.textContent='Erro ao enviar: '+e.message;toast(e.message)}finally{btn.disabled=false;setTimeout(()=>status.hidden=true,5000)}
@@ -759,11 +725,10 @@ document.addEventListener('change',async e=>{const t=e.target;try{
  if(t.dataset.k)draft[t.dataset.k]=t.value;
  else if(t.dataset.up){draft[t.dataset.up]=await up(t.files[0]);drawSet()}
  else if(t.id=='ho'){S.me=await api('PATCH','/me',{hide_online:t.checked})}
- else if(t.id=='th'){TH.mode=t.value;applyTheme(TH);markThemeDirty()}else if(t.id=='ac'){TH.ac=t.value;applyTheme(TH);markThemeDirty()}
  else if(t.id=='do'){pref.out=t.value;applyPref();document.querySelectorAll('.tile audio').forEach(v=>v.setSinkId&&v.setSinkId(pref.out))}else if(t.id=='dq'){pref.q=+t.value;pref.shareMode=({480:'economy',720:'balanced',1080:'detail'})[pref.q]||'auto';applyPref()}else if(t.id=='dm'){pref.mic=t.value;applyPref()}else if(t.id=='dc2'){pref.cam=t.value;applyPref()}else if(t.id=='vo'){pref.vol=+t.value;applyPref();syncAudio()}
  else if(t.id=='fl'&&t.files[0]){await sendAttachment(t.files[0]);t.value=''}
 }catch(err){toast(err.message)}});
-$('#in').onsubmit=async e=>{e.preventDefault();const v=$('#txt').value.trim(),cid=S.cid;if(!v||!cid)return;const b=$('#in button[type=submit]')||$('#in button:last-child');b.disabled=true;try{const m=await api('POST','/channels/'+cid+'/messages',{text:v,reply:S.reply?.id});drafts.delete(cid);if(S.cid===cid){gotMsg(m);if($('#txt').value.trim()===v)$('#txt').value='';S.reply=null;drawRp()}}catch(err){toast('Não foi possível enviar: '+err.message)}finally{b.disabled=false}};
+$('#in').onsubmit=async e=>{e.preventDefault();const v=$('#txt').value.trim(),cid=S.cid;if(homeActive||!v||!cid)return;const b=$('#in button[type=submit]')||$('#in button:last-child');b.disabled=true;try{const m=await api('POST','/channels/'+cid+'/messages',{text:v,reply:S.reply?.id});drafts.delete(cid);if(S.cid===cid){gotMsg(m);if($('#txt').value.trim()===v)$('#txt').value='';S.reply=null;drawRp()}}catch(err){toast('Não foi possível enviar: '+err.message)}finally{b.disabled=false}};
 $('#evo-open').innerHTML=ic('grid',17)+'<span>Ferramentas do servidor</span>';document.querySelectorAll('[data-ic]').forEach(e=>e.innerHTML=ic(e.dataset.ic,+e.dataset.s||18));$('#msgs').addEventListener('scroll',()=>{const e=$('#msgs');if(e.scrollHeight-e.scrollTop-e.clientHeight<120)$('#nm').hidden=true});
-</script><script src="/stream-quality.js"></script><script src="/studio.js?v=242"></script><script src="/community.js?v=242"></script><script src="/motion.js"></script><script src="/evolution.js?v=242"></script><script src="/navigation.js?v=242"></script><script>mode='login';authUI();boot();
+</script><script src="/stream-quality.js"></script><script src="/studio.js?v=243"></script><script src="/community.js?v=243"></script><script src="/motion.js"></script><script src="/evolution.js?v=243"></script><script src="/navigation.js?v=243"></script><script src="/themes.js?v=243"></script><script>mode='login';authUI();boot();
 </script></body></html>

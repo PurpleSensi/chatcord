@@ -73,7 +73,7 @@ async function body(r,isUpload){
  return Buffer.concat(chunks,n);
 }
 route('GET','/api/upload-config',()=>({maxBytes:MAX_UPLOAD_BYTES,maxMB:MAX_UPLOAD_MB,storage:process.env.DATABASE_URL?'postgres':'local',note:'Anexos sem limite exigem armazenamento de objetos e cotas de provedor.'}));
-route('GET','/api/build',()=>({version:'24.0',androidScreenShareProtocol:3,uploadMaxBytes:MAX_UPLOAD_BYTES}));
+route('GET','/api/build',()=>({version:'24.1',androidScreenShareProtocol:3,uploadMaxBytes:MAX_UPLOAD_BYTES}));
 const tries=new Map();
 const testMail=()=>process.env.NODE_ENV==='test'&&!!process.env.MAIL_TEST_SINK;
 const emailReady=()=>testMail()||mailProviderReady();

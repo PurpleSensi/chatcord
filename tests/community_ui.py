@@ -28,18 +28,22 @@ with tempfile.TemporaryDirectory() as d:
    for p in pages:
     p.on('pageerror',lambda e:errors.append(str(e)))
     p.goto(base);p.locator('.m').wait_for()
-    p.click('#social-open');p.wait_for_selector('#friend-request')
+    if p==pages[1]:p.click('#mb')
+    p.click('#social-open');p.wait_for_selector('#social-home:visible')
    a,b=pages
-   a.fill('#friend-name','beta');a.click('#friend-request button')
-   b.get_by_role('button',name='Aceitar',exact=True).click()
-   a.get_by_role('button',name='Conversar',exact=True).click()
+   a.click('.social-heading [data-home-filter=add]');a.fill('#friend-name','beta');a.click('#friend-request button')
+   b.click('.social-tabs [data-home-filter=pending]');b.get_by_role('button',name='Aceitar',exact=True).click()
+   a.click('.social-tabs [data-home-filter=friends]');b.click('.social-tabs [data-home-filter=friends]');a.get_by_role('button',name='Conversar',exact=True).click()
    b.get_by_role('button',name='Conversar',exact=True).click()
    a.fill('#dm-text','Oi, tudo certo?');a.click('#dm-compose button');b.get_by_text('Oi, tudo certo?',exact=True).wait_for()
    b.fill('#dm-text','Tudo ótimo!');b.click('#dm-compose button');a.get_by_text('Tudo ótimo!',exact=True).wait_for()
    for p,label in zip(pages,['social-desktop','social-mobile']):
     assert p.evaluate('document.documentElement.scrollWidth <= innerWidth')
     if os.getenv('CHATCORD_SCREENSHOTS'):p.screenshot(path=os.getenv('CHATCORD_SCREENSHOTS')+'/'+label+'.png')
-    p.evaluate("document.querySelector('#set').hidden=true")
+    if p==b:p.click('#mb')
+    p.click('[data-sv="1"]')
+    if p==b:p.click('[data-ch="1"]')
+    p.wait_for_selector('.m:visible')
    b.locator('.m').hover();b.locator('[data-message-react]').click()
    b.locator('[data-reaction="👍"]').click();a.locator('.reaction-chip').wait_for()
    assert a.locator('.reaction-chip span').inner_text().strip()=='1'

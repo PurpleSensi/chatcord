@@ -16,11 +16,11 @@ function syncPanels(){
  $('#workspace').classList.toggle('split',chat);
  $('#conversation').hidden=voice&&!chat;
  $('#chat-title').hidden=!chat;
- $('#chat-toggle').hidden=!voice;
+ $('#chat-toggle').hidden=!voice||homeActive;
  $('#chat-toggle').setAttribute('aria-pressed',String(chat));
  $('#chat-toggle').innerHTML=ic('chat',20)+(voice&&V.unread?`<b class="bg">${V.unread}</b>`:'');
- $('#pins').hidden=$('#search').hidden=!canChat();
- $('#callbar').hidden=!V||voice;
+ $('#search').hidden=homeActive||!canChat();
+ $('#callbar').hidden=!V||(voice&&!homeActive);
  $('#voice-panel').hidden=!V;
  $('#user-voice-controls').hidden=!V;
  $('#ty').hidden=!canChat();
@@ -178,16 +178,35 @@ async function showPins(){
  listDialog('Mensagens fixadas',`<div class="results">${ms.map(m=>`<article><b>${esc(m.display)}</b><p>${linkify(m.text||m.fname)}</p>${m.att?`<a href="${esc(m.att)}" download>Abrir anexo</a>`:''}
  ${can('delete_msg')?`<button class="btn g" data-unpin="${m.id}">Desafixar</button>`:''}</article>`).join('')||'<p class="muted">Nada fixado neste canal.</p>'}</div>`)
 }
-function searchChannel(){
- if(!canChat())return;
- listDialog('Pesquisar no canal','<input id="query" type="search" placeholder="Texto, pessoa ou anexo" aria-label="Pesquisar"><p class="muted">Nas últimas 100 mensagens</p><div class="results" id="matches"></div>');
- const input=$('#query');
- input.oninput=()=>{
-  const term=input.value.toLocaleLowerCase().trim();
-  const found=S.msgs.filter(m=>[m.text,m.display,m.fname].join(' ').toLocaleLowerCase().includes(term)).reverse();
-  $('#matches').innerHTML=found.map(m=>`<button data-jump="${m.id}"><b>${esc(m.display)}</b><small>${esc((m.text||m.fname||'Anexo').slice(0,170))}</small></button>`).join('')||'Nenhuma mensagem encontrada.'
- };input.oninput()
+let searchSequence=0,searchKind='all',searchNext=null,searchQuery='';
+function searchChannel(kind='all'){
+ if(!canChat()||homeActive)return;
+ searchKind=kind;searchQuery='';searchNext=null;
+ listDialog('Pesquisar no canal',`<form id="channel-search-form" class="channel-search-form"><input id="query" type="search" maxlength="100" placeholder="Mensagem, pessoa ou arquivo" aria-label="Pesquisar"><button class="btn" type="submit">${ic('search',16)} Buscar</button></form><nav class="channel-search-tabs" aria-label="Filtrar pesquisa">${[['all','Mensagens'],['files','Anexos'],['pins','Fixadas']].map(([k,label])=>`<button data-search-kind="${k}" type="button">${label}</button>`).join('')}</nav><div class="results" id="matches" aria-live="polite"></div><button id="channel-search-more" class="btn g" type="button" hidden>Ver mais resultados</button>`);
+ $('#query').value=searchQuery;runChannelSearch();
 }
+async function runChannelSearch(more=false){
+ const cid=S.cid,results=$('#matches'),token=++searchSequence;if(!results)return;
+ if(!more){searchQuery=$('#query').value.trim();searchNext=null;results.textContent='Buscando…'}
+ const kind=searchKind,before=more?searchNext:null;
+ for(const b of document.querySelectorAll('[data-search-kind]')){b.classList.toggle('on',b.dataset.searchKind===kind);b.setAttribute('aria-pressed',String(b.dataset.searchKind===kind))}
+ $('#channel-search-more').hidden=true;
+ try{
+  const params=new URLSearchParams({kind,q:searchQuery});if(before)params.set('before',before);
+  const data=await api('GET','/channels/'+cid+'/search?'+params);
+  if(token!==searchSequence||!results.isConnected||$('#ov').hidden||cid!==S.cid||homeActive)return;
+  const html=data.items.map(m=>`<article class="channel-search-hit"><div class="search-hit-author">${av(m)}<div><b>${esc(m.display)}</b><small>${new Date(m.created).toLocaleString('pt-BR')}${m.pinned?' · Fixada':''}</small></div></div>${m.text?`<p>${linkify(m.text)}</p>`:''}${m.att?`<a class="fc" href="${esc(m.att)}" download="${esc(m.fname||'arquivo')}">${ic('file',17)} ${esc(m.fname||'Abrir anexo')}</a>`:''}<div class="search-hit-actions">${S.msgs.some(x=>x.id===m.id)?`<button class="btn g" data-jump="${m.id}">Ir à mensagem</button>`:''}${m.pinned&&can('delete_msg')?`<button class="btn g" data-search-unpin="${m.id}">Desafixar</button>`:''}</div></article>`).join('');
+  if(more)results.insertAdjacentHTML('beforeend',html);else results.innerHTML=html||'<p class="muted">Nenhum resultado encontrado.</p>';
+  searchNext=data.next;$('#channel-search-more').hidden=!searchNext;
+ }catch(e){if(token===searchSequence&&results.isConnected)results.textContent=e.message}
+}
+document.addEventListener('submit',e=>{if(e.target.id==='channel-search-form'){e.preventDefault();runChannelSearch()}});
+document.addEventListener('click',async e=>{
+ const kind=e.target.closest('[data-search-kind]'),unpin=e.target.closest('[data-search-unpin]');
+ if(kind){searchKind=kind.dataset.searchKind;runChannelSearch()}
+ if(e.target.closest('#channel-search-more'))runChannelSearch(true);
+ if(unpin){try{await api('PATCH','/messages/'+unpin.dataset.searchUnpin+'/pin',{pinned:false});toast('Mensagem desafixada');runChannelSearch()}catch(err){toast(err.message)}}
+});
 function connectionPanel(){
  if(!V)return;
  const peers=Object.values(V.pcs);
@@ -209,7 +228,7 @@ document.addEventListener('click',async e=>{
   if(d.react&&V){wsend({t:'react',emoji:d.react});$('#ov').hidden=true}
   if(btn.id==='hand'&&V){V.hand=!V.hand;sendFlags();$('#ov').hidden=true}
   if(btn.id==='search')searchChannel();
-  if(btn.id==='pins')await showPins();
+  
   if(d.pin||d.unpin){
    const id=+(d.pin||d.unpin),pinned=!d.unpin&&!S.msgs.find(m=>m.id===id)?.pinned;
    await api('PATCH','/messages/'+id+'/pin',{pinned});

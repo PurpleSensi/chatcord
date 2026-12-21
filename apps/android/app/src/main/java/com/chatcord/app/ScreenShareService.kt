@@ -17,11 +17,12 @@ class ScreenShareService : Service() {
     companion object {
         const val START = "com.chatcord.app.SHARE_START"
         const val STOP = "com.chatcord.app.SHARE_STOP"
-        private const val BASE = "https://chatcord1.onrender.com"
+        
         private const val TAG = "ChatcordShare"
         private const val NOTIFY = 1201
         private var initialized = false
     }
+    private var base = ChatcordEndpoints.ORIGIN
     private val main = Handler(Looper.getMainLooper())
     private val thread = HandlerThread("ShareWorker").apply { start() }
     private val worker = Handler(thread.looper)
@@ -96,6 +97,8 @@ class ScreenShareService : Service() {
             val grant = checkNotNull(intent.getParcelableExtra<Intent>("capture"))
             channel = intent.getIntExtra("channel",0)
             owner = intent.getStringExtra("parent").orEmpty()
+            base = intent.getStringExtra("base").orEmpty()
+            require(base in ChatcordEndpoints.allowed)
             val cookie = intent.getStringExtra("session").orEmpty()
             quality = StreamQuality.parse(intent.getStringExtra("quality") ?: if (intent.getBooleanExtra("economy",true)) "economy" else "balanced")
             require(channel > 0 && cookie.matches(Regex("s=[a-f0-9]{64}")))
@@ -141,7 +144,7 @@ class ScreenShareService : Service() {
         return START_NOT_STICKY
     }
     private fun fetch(path: String,cookie: String, consume: (JSONObject)->Unit) {
-        val request = Request.Builder().url(BASE + path).header("Cookie",cookie).build()
+        val request = Request.Builder().url(base + path).header("Cookie",cookie).build()
         client.newCall(request).enqueue(object : Callback {
             override fun onFailure(call: Call,e: java.io.IOException) { stop("Sem resposta do servidor. Verifique a rede.") }
             override fun onResponse(call: Call,response: Response) {
@@ -169,8 +172,8 @@ class ScreenShareService : Service() {
                 .setUsername(value.optString("username")).setPassword(value.optString("credential")).createIceServer())
         }
         check(servers.isNotEmpty())
-        val req = Request.Builder().url("wss://chatcord1.onrender.com/ws")
-            .header("Cookie",cookie).header("Origin",BASE).build()
+        val req = Request.Builder().url(base.replace("https://","wss://") + "/ws")
+            .header("Cookie",cookie).header("Origin",base).build()
         socket = client.newBuilder().readTimeout(0,TimeUnit.SECONDS).pingInterval(15,TimeUnit.SECONDS)
             .build().newWebSocket(req,object : WebSocketListener() {
                 override fun onMessage(webSocket: WebSocket,text: String) { enqueue { handle(JSONObject(text)) } }

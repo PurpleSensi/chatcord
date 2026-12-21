@@ -20,8 +20,9 @@ import androidx.webkit.WebViewFeature
 import org.json.JSONObject
 
 class MainActivity : Activity() {
-    private val chatUrl = "https://chatcord1.onrender.com/"
-    private val trustedHost = "chatcord1.onrender.com"
+    private val chatUrl = ChatcordEndpoints.EDGE + "/"
+    private var fallbackUsed = false
+    private var shareBase: String? = null
     private lateinit var web: WebView
     private lateinit var root: FrameLayout
     private var chooser: ValueCallback<Array<Uri>>? = null
@@ -74,9 +75,9 @@ class MainActivity : Activity() {
         // AND the main frame. Unlike addJavascriptInterface, untrusted iframes
         // cannot invoke this native capture bridge.
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
-            WebViewCompat.addWebMessageListener(web, "ChatcordNative", setOf("https://$trustedHost")) {
+            WebViewCompat.addWebMessageListener(web, "ChatcordNative", ChatcordEndpoints.allowed) {
                 _, message, sourceOrigin, isMainFrame, _ ->
-                if (!isMainFrame || sourceOrigin.scheme != "https" || sourceOrigin.host != trustedHost) return@addWebMessageListener
+                if (!isMainFrame || !ChatcordEndpoints.trusted(sourceOrigin)) return@addWebMessageListener
                 val event = try { JSONObject(message.data.orEmpty()) } catch (_: Exception) { return@addWebMessageListener }
                 runOnUiThread {
                     when (event.optString("type")) {
@@ -107,12 +108,12 @@ class MainActivity : Activity() {
             override fun onPageFinished(view: WebView, url: String?) {
                 super.onPageFinished(view, url)
                 val uri = Uri.parse(url.orEmpty())
-                if (uri.scheme != "https" || uri.host != trustedHost || uri.port != -1) return
+                if (!ChatcordEndpoints.trusted(uri)) return
                 // Keep portrait shares inside their tile, including the current v15 web deployment.
                 // Apply only to our own origin. Other frames and external websites are unaffected.
                 view.evaluateJavascript("""
                     (function(){
-                      window.ChatcordNativeVersion=22;
+                      window.ChatcordNativeVersion=24;
                       if(document.getElementById('chatcord-screen-fit-161')) return;
                       var style=document.createElement('style');
                       style.id='chatcord-screen-fit-161';
@@ -120,6 +121,22 @@ class MainActivity : Activity() {
                       (document.head || document.documentElement).appendChild(style);
                     })();
                 """.trimIndent(), null)
+            }
+            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                super.onReceivedError(view, request, error)
+                if (request.isForMainFrame && error.errorCode in listOf(ERROR_HOST_LOOKUP, ERROR_CONNECT, ERROR_TIMEOUT, ERROR_IO)) fallback(view,request.url)
+            }
+            override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
+                super.onReceivedHttpError(view, request, response)
+                if (request.isForMainFrame && response.statusCode >= 500) fallback(view,request.url)
+            }
+            private fun fallback(view: WebView, url: Uri) {
+                if (fallbackUsed || ChatcordEndpoints.base(url) != ChatcordEndpoints.EDGE) return
+                fallbackUsed = true
+                view.post {
+                    android.widget.Toast.makeText(this@MainActivity,"Conectando pelo endereço alternativo. Entre na conta se necessário.",android.widget.Toast.LENGTH_LONG).show()
+                    view.loadUrl(ChatcordEndpoints.ORIGIN + "/")
+                }
             }
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
                 stopScreenShare()
@@ -132,7 +149,7 @@ class MainActivity : Activity() {
             }
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url
-                if (url.scheme == "https" && url.host == trustedHost) return false
+                if (ChatcordEndpoints.trusted(url)) return false
                 if (url.scheme == "https") runCatching { startActivity(Intent(Intent.ACTION_VIEW, url)) }
                 return true
             }
@@ -140,7 +157,7 @@ class MainActivity : Activity() {
         web.webChromeClient = object : WebChromeClient() {
             override fun onPermissionRequest(request: PermissionRequest) {
                 runOnUiThread {
-                    if (request.origin.scheme != "https" || request.origin.host != trustedHost) {
+                    if (!ChatcordEndpoints.trusted(request.origin)) {
                         request.deny(); return@runOnUiThread
                     }
                     val allowed = request.resources.filter {
@@ -188,6 +205,8 @@ class MainActivity : Activity() {
         if (requestedChannel > 0 || launching || remote != null || destroyed) return
         val channel = event.optInt("channel",-1)
         if (channel <= 0) { updateScreenState("stopped","Entre primeiro em uma sala de voz."); return }
+        shareBase = ChatcordEndpoints.base(Uri.parse(web.url.orEmpty()))
+        if (shareBase == null) { updateScreenState("stopped","Endereço não autorizado."); return }
         requestedChannel = channel
         owner = event.optString("parent")
         quality = StreamQuality.parse(event.optString("quality","auto"))
@@ -202,7 +221,9 @@ class MainActivity : Activity() {
         }
     }
     private fun launchShare(channel: Int,consent: Intent) {
-        val token = CookieManager.getInstance().getCookie(chatUrl).orEmpty().split(';')
+        val base = shareBase ?: return
+        if (ChatcordEndpoints.base(Uri.parse(web.url.orEmpty())) != base) { updateScreenState("stopped","A página mudou. Tente novamente."); return }
+        val token = CookieManager.getInstance().getCookie(base).orEmpty().split(';')
             .map { it.trim() }.firstOrNull { it.matches(Regex("s=[a-f0-9]{64}")) }
         if (token == null) { updateScreenState("stopped","Entre novamente na sua conta."); return }
         launching = true
@@ -237,7 +258,7 @@ class MainActivity : Activity() {
         events = listener
         val service = Intent(this,ScreenShareService::class.java).setAction(ScreenShareService.START)
             .putExtra("channel",channel).putExtra("capture",consent).putExtra("receiver",listener)
-            .putExtra("session",token).putExtra("quality",quality.wire).putExtra("economy",quality == StreamQuality.ECONOMY).putExtra("parent",owner)
+            .putExtra("base",base).putExtra("session",token).putExtra("quality",quality.wire).putExtra("economy",quality == StreamQuality.ECONOMY).putExtra("parent",owner)
         try {
             checkNotNull(startForegroundService(service))
             handler.postDelayed({

@@ -45,6 +45,7 @@ document.addEventListener('click',e=>{
 });
 // Explicit exit, backdrop, keyboard and gestures all use the same close functions.
 function topMobileLayer(){
+ if($('#nav26-dialog')?.open)return 'nav26';
  if($('#evo-dialog')?.open)return 'tools';
  if(!$('#ov').hidden)return 'modal';
  if(!$('#set').hidden)return sec==='menu'?'settings':'setting-page';
@@ -55,6 +56,7 @@ function topMobileLayer(){
 }
 function closeMobileLayer(layer=topMobileLayer()){
  switch(layer){
+  case 'nav26':navClose();break;
   case 'tools':$('#evo-close')?.click();break;
   case 'modal':$('#ov').hidden=true;break;
   case 'setting-page':settingsBack();break;

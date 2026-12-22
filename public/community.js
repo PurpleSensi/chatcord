@@ -8,13 +8,13 @@ let privateMessages=[],privateMessageSignature="";
 // Keep the home button and server buttons alive during presence/call updates.
 let railSignature='';
 function drawRail(){
- const rail=$('#rail'),signature=JSON.stringify(S.sv.map(x=>[x.id,x.name,x.icon]));
+ navEnsure();const rail=$('#rail'),signature=JSON.stringify([S.sv.map(x=>[x.id,x.name,x.icon]),navPrefs.order,navPrefs.folders,navPrefs.mutedServers]);
  if(!$('#social-open')||signature!==railSignature){
   const prior=rail.scrollTop,existing=$('#social-open')||document.createElement('button');
   existing.type='button';existing.className='sv home-button';existing.id='social-open';existing.title='Conversas e amigos';existing.setAttribute('aria-label','Conversas e amigos');
   if(!existing.firstChild)existing.innerHTML='<img src="/icon-192.png" alt="">';
   rail.replaceChildren(existing);
-  rail.insertAdjacentHTML('beforeend',S.sv.map(x=>`<button type="button" class="sv" data-sv="${x.id}" title="${esc(x.name)}" aria-label="${esc(x.name)}">${x.icon?`<img src="${esc(x.icon)}" alt="">`:esc(x.name[0].toUpperCase())}</button>`).join('')+`<button type="button" class="sv" id="addsv" title="Criar ou entrar" aria-label="Criar ou entrar em servidor">${ic('plus',22)}</button>`);rail.scrollTop=prior;railSignature=signature;
+  rail.insertAdjacentHTML('beforeend',navRailMarkup());rail.scrollTop=prior;railSignature=signature;
  }
  for(const button of rail.querySelectorAll('.sv')){const active=button.id==='social-open'?homeActive:!homeActive&&Number(button.dataset.sv)===S.sid;button.classList.toggle('on',active);if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current')}
 }
@@ -43,6 +43,7 @@ function leaveHome(){
  savePrivateDraft();homeActive=false;socialSequence++;$('#social-home').classList.remove('dm-open');syncHomeChrome();
 }
 function openPrivateChat(id){
+ navRemember('dm',id);
  savePrivateDraft();const old=socialPeer;socialPeer=id;renderContacts();
  if(old!==id&&$('#dm-text'))$('#dm-text').value=privateDrafts.get(id)||'';
  $('#social-home').classList.add('dm-open');
@@ -50,7 +51,7 @@ function openPrivateChat(id){
 function closePrivateChat(){
  savePrivateDraft();socialPeer=0;socialSequence++;$('#social-home').classList.remove('dm-open');renderContacts();refreshSocial().catch(e=>toast(e.message))
 }
-const filters=[['friends','users','Amigos'],['pending','chat','Pedidos'],['add','plus','Adicionar amigo'],['blocked','shield','Bloqueados']];
+const filters=[['conversations','chat','Conversas'],['friends','users','Amigos'],['pending','chat','Pedidos'],['add','plus','Adicionar amigo'],['blocked','shield','Bloqueados']];
 function socialUI(b){
  b.classList.remove('dm-open');privateMessageSignature='';privateMessages=[];
  $('#home-nav').innerHTML=`<button class="ch" data-evo-launch="personal">${ic('grid',18)}<span>Favoritos e ferramentas</span></button>`;
@@ -60,6 +61,7 @@ function socialUI(b){
 const socialButton=(id,action,label)=>`<button type="button" class="btn g" data-social-id="${id}" data-social-action="${action}">${label}</button>`;
 function renderContacts(){
  if(!homeActive||!$('#social-contacts'))return;
+ $('.social-heading h2').textContent=socialFilter==='conversations'?'Conversas':socialFilter==='pending'?'Pedidos':socialFilter==='blocked'?'Bloqueados':'Amigos';$('#social-home').dataset.filter=socialFilter;navUpdateChrome();
  for(const b of document.querySelectorAll('[data-home-filter]')){const selected=b.dataset.homeFilter===socialFilter;b.classList.toggle('on',selected);b.setAttribute('aria-pressed',String(selected))}
  $('#social-add').hidden=socialFilter!=='add';$('#contact-search-wrap').hidden=socialFilter==='add';
  $('#social-blocked').hidden=socialFilter!=='blocked';
@@ -67,8 +69,8 @@ function renderContacts(){
  if(!socialData)return;
  const {friends,blocked}=socialData,accepted=friends.filter(f=>f.state==='accepted'),pending=friends.filter(f=>f.state!=='accepted');
  for(const [k,n] of [['friends',accepted.length],['pending',pending.length],['blocked',blocked.length]]){const count=$('[data-home-count="'+k+'"]');if(count)count.textContent=n?' '+n:''}
- const query=$('#contact-search').value.trim().toLocaleLowerCase().replace(/^@/,'');const matches=f=>!query||[f.display,f.username].some(v=>String(v||'').toLocaleLowerCase().includes(query));const list=(socialFilter==='pending'?pending:accepted.slice().sort((a,b)=>(b.last?.created||0)-(a.last?.created||0))).filter(matches);
- $('#social-contacts').innerHTML=list.map(f=>`<article class="contact-entry ${socialPeer===f.id?'selected':''}"><div class="contact-name">${av(f,f.presence)}<div><strong>${esc(f.display)} ${premiumBadge(f)}</strong><small>@${esc(f.username)}${f.unread?' · <span class="xp-unread-dot" aria-label="Mensagem não lida"></span>':''}</small>${dmPreview(f)}</div></div><div class="contact-actions">${f.state==='accepted'?`<button class="btn g" data-dm-peer="${f.id}">${ic('chat',15)} Conversar</button><button class="btn g contact-more" data-contact-menu="${f.id}" aria-label="Mais ações" title="Mais ações">···</button>`:f.incoming?`${socialButton(f.id,'accept','Aceitar')}${socialButton(f.id,'remove','Recusar')}`:`<small>Pedido enviado</small>${socialButton(f.id,'remove','Cancelar')}`}${f.state!=='accepted'?socialButton(f.id,'block','Bloquear'):''}</div></article>`).join('')||`<p class="social-empty">${query?'Nenhuma pessoa encontrada.':socialFilter==='pending'?'Nenhum pedido pendente.':'Sua lista está vazia. Adicione um amigo para começar.'}</p>`;
+ const query=$('#contact-search').value.trim().toLocaleLowerCase().replace(/^@/,'');const matches=f=>!query||[f.display,f.username].some(v=>String(v||'').toLocaleLowerCase().includes(query));const list=(socialFilter==='pending'?pending:accepted.filter(f=>socialFilter!=='conversations'||f.last||privateDrafts.get(f.id)).sort((a,b)=>(b.last?.created||0)-(a.last?.created||0))).filter(matches);
+ $('#social-contacts').innerHTML=list.map(f=>`<article class="contact-entry ${socialPeer===f.id?'selected':''}"><div class="contact-name">${av(f,f.presence)}<div><strong>${esc(f.display)} ${premiumBadge(f)}</strong><small>@${esc(f.username)}${f.unread?' · <span class="xp-unread-dot" aria-label="Mensagem não lida"></span>':''}</small>${dmPreview(f)}</div></div><div class="contact-actions">${f.state==='accepted'?`<button class="btn g" data-dm-peer="${f.id}">${ic('chat',15)} Conversar</button><button class="btn g contact-more" data-contact-menu="${f.id}" aria-label="Mais ações" title="Mais ações">···</button>`:f.incoming?`${socialButton(f.id,'accept','Aceitar')}${socialButton(f.id,'remove','Recusar')}`:`<small>Pedido enviado</small>${socialButton(f.id,'remove','Cancelar')}`}${f.state!=='accepted'?socialButton(f.id,'block','Bloquear'):''}</div></article>`).join('')||`<p class="social-empty">${query?'Nenhuma pessoa encontrada.':socialFilter==='pending'?'Nenhum pedido pendente.':socialFilter==='conversations'?'Nenhuma conversa recente. Abra Amigos para começar.':'Sua lista está vazia. Adicione um amigo para começar.'}</p>`;
  $('#social-blocked').innerHTML=blocked.filter(matches).map(f=>`<article class="contact-entry"><strong>@${esc(f.username)}</strong>${socialButton(f.id,'unblock','Desbloquear')}</article>`).join('')||'<p class="social-empty">'+(query?'Nenhuma pessoa encontrada.':'Ninguém bloqueado.')+'</p>';
 }
 async function refreshSocial(){
@@ -89,7 +91,7 @@ async function refreshSocial(){
   log.innerHTML=messages.map(m=>`<article class="dm-item ${m.sender===S.me.id?'mine':''}" data-dm-message="${esc(m.id)}"><div class="dm-message-meta"><small>${m.sender===S.me.id?'Você':esc(selected.display)} · ${new Date(m.created).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})}${m.edited?' · editada':''}</small><div class="dm-message-tools">${m.saved?'<span class="dm-saved-mark" title="Salva nos favoritos" aria-label="Salva nos favoritos">★</span>':''}<button type="button" class="ib dm-message-menu" data-dm-menu="${esc(m.id)}" title="Ações da mensagem" aria-label="Ações da mensagem">···</button></div></div><p>${linkify(m.text)}</p></article>`).join('')||'<p class="muted">Comece a conversa com uma mensagem.</p>';
   log.scrollTop=changed||last?log.scrollHeight:top;
  }
- if(selected.unread&&!document.hidden){const at=Math.max(0,...messages.filter(m=>m.sender===current).map(m=>Number(m.created)));if(at){await api('POST','/social/'+current+'/read',{created:at});if(token===socialSequence&&homeActive&&socialPeer===current){selected.unread=false;renderContacts()}}}
+ if(selected.unread&&!document.hidden){const at=Math.max(0,...messages.filter(m=>m.sender===current).map(m=>Number(m.created)));if(at){await api('POST','/social/'+current+'/read',{created:at});if(token===socialSequence&&homeActive&&socialPeer===current){selected.unread=false;renderContacts();navScheduleActivity()}}}
 }
 document.addEventListener('click',e=>{
  const item=e.target.closest('[data-home-filter]');

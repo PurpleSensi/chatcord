@@ -1,3 +1,4 @@
+import {installNavigation} from './navigation-server.js';
 import {installEvolution} from './evolution-server.js';
 import http from 'node:http';import fs from 'node:fs';import path from 'node:path';import crypto from 'node:crypto';
 import {makeTurnConfig} from './turn-config.js';
@@ -97,7 +98,7 @@ async function body(r,isUpload){
 }
 route('GET','/api/upload-config',()=>({maxBytes:MAX_UPLOAD_BYTES,maxMB:MAX_UPLOAD_MB,storage:process.env.DATABASE_URL?'postgres':'local',note:'Anexos sem limite exigem armazenamento de objetos e cotas de provedor.'}));
 route('GET','/api/plans',()=>({limits,boosts:2,expressions:24}));
-route('GET','/api/build',()=>({version:'25.2',androidScreenShareProtocol:3,uploadMaxBytes:MAX_UPLOAD_BYTES}));
+route('GET','/api/build',()=>({version:'26',androidScreenShareProtocol:3,uploadMaxBytes:MAX_UPLOAD_BYTES}));
 const tries=new Map();
 const testMail=()=>process.env.NODE_ENV==='test'&&!!process.env.MAIL_TEST_SINK;
 const emailReady=()=>testMail()||mailProviderReady();
@@ -192,7 +193,7 @@ route('POST','/api/me/password',({u,b})=>{need(u);if(!check(String(b.old||''),u.
 route('POST','/api/me/delete',({u,b,res})=>{need(u);if(!check(String(b.password||''),u.hash))ERR('Senha incorreta');
  for(const s of q('select id from servers where owner=?',u.id))delSrv(s.id);
  run('delete from friendships where a=? or b=?',u.id,u.id);run('delete from user_blocks where uid=? or target=?',u.id,u.id);run('delete from dm_favorites where uid=? or mid in (select id from direct_messages where sender=? or recipient=?)',u.id,u.id,u.id);run('delete from direct_messages where sender=? or recipient=?',u.id,u.id);run('delete from message_reactions where uid=?',u.id);
- run('delete from dm_reads where uid=? or peer=?',u.id,u.id);for(const t of ['members','bans','sessions','tokens','password_resets','server_profiles','server_boosts','expressions'])run(`delete from ${t} where uid=?`,u.id);run('delete from users where id=?',u.id);res.setHeader('set-cookie','s=; Max-Age=0; Path=/');return{ok:true}});
+ run('delete from dm_reads where uid=? or peer=?',u.id,u.id);for(const t of ['nav_started','nav_reads','members','bans','sessions','tokens','password_resets','server_profiles','server_boosts','expressions'])run(`delete from ${t} where uid=?`,u.id);run('delete from users where id=?',u.id);res.setHeader('set-cookie','s=; Max-Age=0; Path=/');return{ok:true}});
 route('GET','/api/users/:id',({u,p,url})=>{need(u);const id=+p.id,sid=Number(url.searchParams.get('server')||0);if(sid){if(!roleOf(u.id,sid)||!roleOf(id,sid))ERR('Sem acesso',403);const row=one('select u.* ,'+profileFields+' from users u left join server_profiles sp on sp.uid=u.id and sp.sid=? where u.id=?',sid,id);return row?pub(scopedProfile(row)):ERR('Não encontrado',404)}return pub(one('select * from users where id=?',id))||ERR('Não encontrado',404)});
 route('GET','/api/servers/:sid/profile',({u,p})=>{need(u);const sid=+p.sid;if(!roleOf(u.id,sid))ERR('Sem acesso',403);const row=one('select * from server_profiles where sid=? and uid=?',sid,u.id);return {profile:row&&premium(u)?{...row,profile_options:profileOptions(row.profile_options,u)}:null,base:pub(u)}});
 route('PATCH','/api/servers/:sid/profile',({u,p,b})=>{need(u);if(!premium(u))ERR('Perfis por servidor exigem Premium.',403);const sid=+p.sid;if(!roleOf(u.id,sid))ERR('Sem acesso',403);if(b.reset===true){run('delete from server_profiles where sid=? and uid=?',sid,u.id);push(sid,{t:'refresh'});return{ok:true}}
@@ -221,7 +222,7 @@ route('POST','/api/upload',async({u,req,raw})=>{need(u);rate(u.id,'up',20,6e4);i
  }else fs.writeFileSync(path.join(UP,n),raw);
  return{url:'/uploads/'+n,name,img:isImg}});
 // ---- servidores
-const delSrv=id=>{endVoice(w=>w.vsid===id);run('delete from evo_directory where sid=?',id);run('delete from evo_events where sid=?',id);for(const t of ['members','bans','channels','invites','server_profiles','server_boosts'])run(`delete from ${t} where sid=?`,id);run('delete from messages where cid not in (select id from channels)');run('delete from servers where id=?',id)};
+const delSrv=id=>{endVoice(w=>w.vsid===id);run('delete from evo_directory where sid=?',id);run('delete from evo_events where sid=?',id);for(const t of ['members','bans','channels','invites','server_profiles','server_boosts'])run(`delete from ${t} where sid=?`,id);run('delete from messages where cid not in (select id from channels)');run('delete from nav_reads where cid not in (select id from channels)');run('delete from servers where id=?',id)};
 route('GET','/api/servers',({u})=>q('select sid from members where uid=?',need(u).id).map(r=>({...srv(r.sid),role:roleOf(u.id,r.sid)})));
 route('POST','/api/servers',({u,b})=>{need(u);const n=String(b.name||'').trim().slice(0,40);if(!n)ERR('Dê um nome ao servidor');
  const id=run('insert into servers(name,icon,banner,descr,owner,created) values(?,?,?,?,?,?)',n,img(b.icon),img(b.banner),String(b.descr||'').slice(0,200),u.id,now()).lastInsertRowid;
@@ -233,7 +234,7 @@ route('POST','/api/servers/:id/transfer',({u,p,b})=>{need(u);can(u.id,+p.id,'del
  run("update members set role='admin' where sid=? and uid=?",+p.id,u.id);run("update members set role='owner' where sid=? and uid=?",+p.id,+b.uid);run('update servers set owner=? where id=?',+b.uid,+p.id);push(+p.id,{t:'refresh'});return{ok:true}});
 route('POST','/api/servers/:id/channels',({u,p,b})=>{need(u);can(u.id,+p.id,'channels');const n=String(b.name||'').trim().toLowerCase().replace(/\s+/g,'-').slice(0,30);if(!n)ERR('Dê um nome ao canal');
  run('insert into channels(sid,name,type,cat) values(?,?,?,?)',+p.id,n,b.type==='voice'?'voice':'text',String(b.cat||'Geral').slice(0,30));push(+p.id,{t:'refresh'});return{ok:true}});
-route('DELETE','/api/channels/:id',({u,p})=>{need(u);const c=chan(p.id);can(u.id,c.sid,'channels');endVoice(w=>w.vc===c.id);run('delete from messages where cid=?',c.id);run('delete from channels where id=?',c.id);push(c.sid,{t:'refresh'});return{ok:true}});
+route('DELETE','/api/channels/:id',({u,p})=>{need(u);const c=chan(p.id);can(u.id,c.sid,'channels');endVoice(w=>w.vc===c.id);run('delete from messages where cid=?',c.id);run('delete from nav_reads where cid=?',c.id);run('delete from channels where id=?',c.id);push(c.sid,{t:'refresh'});return{ok:true}});
 route('POST','/api/servers/:id/invite',({u,p})=>{need(u);can(u.id,+p.id,'invite');const c=crypto.randomBytes(4).toString('hex');run('insert into invites values(?,?)',c,+p.id);return{code:c,url:new URL('/invite/'+c,BASE).toString()}});
 route('POST','/api/join/:code',({u,p})=>{need(u);const i=one('select * from invites where code=?',p.code)||ERR('Convite inválido',404);
  if(one('select 1 from bans where sid=? and uid=?',i.sid,u.id))ERR('Você foi banido deste servidor',403);run("insert or ignore into members values(?,?,'member')",i.sid,u.id);push(i.sid,{t:'refresh'});return{...srv(i.sid),role:roleOf(u.id,i.sid)}});
@@ -488,4 +489,5 @@ function onMsg(ws,m){const uid=ws.u.id;
  else if(m.t==='vmute'){const w=socks.get(m.to);if(w&&w.vc&&w.vc===ws.vc&&RANK[roleOf(uid,ws.vsid)]>=1&&RANK[roleOf(uid,ws.vsid)]>RANK[roleOf(w.u.id,ws.vsid)])send(w,{t:'forcemute',by:ws.u.display})}
  else if(m.t==='sig'){const w=socks.get(m.to);if(!w||!pair(ws,w))return;const dat=m.data;if(!dat||typeof dat!=='object'||JSON.stringify(dat).length>32000)return;send(w,{t:'sig',from:ws.id,name:ws.u.display,uid,cid:ws.vc,screenOnly:!!ws.screenOnly,data:dat})}}
 installEvolution({db,q,one,run,route,need,ERR,roleOf,can,chan,srv,push,rate,now,cookies,socks,MSG});
+installNavigation({db,q,one,run,route,need,ERR,rate,roleOf,chan,now});
 server.listen(PORT,process.env.CHATCORD_LISTEN_HOST||'0.0.0.0',()=>console.log(`Chatcord rodando em ${BASE}\nA primeira conta cadastrada vira administradora da plataforma.`));

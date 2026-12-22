@@ -26,6 +26,7 @@ function syncPanels(){
  $('#ty').hidden=!canChat();
  if(!canChat())$('#rp').hidden=true;
  if(V)syncCall();
+ navSyncMini();
 }
 function toggleChat(open){
  if(!V||V.cid!==S.cid)return;
@@ -182,7 +183,7 @@ let searchSequence=0,searchKind='all',searchNext=null,searchQuery='';
 function searchChannel(kind='all'){
  if(!canChat()||homeActive)return;
  searchKind=kind;searchQuery='';searchNext=null;
- listDialog('Pesquisar no canal',`<form id="channel-search-form" class="channel-search-form"><input id="query" type="search" maxlength="100" placeholder="Mensagem, pessoa ou arquivo" aria-label="Pesquisar"><button class="btn" type="submit">${ic('search',16)} Buscar</button></form><nav class="channel-search-tabs" aria-label="Filtrar pesquisa">${[['all','Mensagens'],['files','Anexos'],['pins','Fixadas']].map(([k,label])=>`<button data-search-kind="${k}" type="button">${label}</button>`).join('')}</nav><div class="results" id="matches" aria-live="polite"></div><button id="channel-search-more" class="btn g" type="button" hidden>Ver mais resultados</button>`);
+ listDialog('Pesquisar no canal',`<button class="btn g nav-switch-search" data-nav-action="search">${ic('search',16)} Busca geral</button><form id="channel-search-form" class="channel-search-form"><input id="query" type="search" maxlength="100" placeholder="Mensagem, pessoa ou arquivo" aria-label="Pesquisar"><button class="btn" type="submit">${ic('search',16)} Buscar</button></form><nav class="channel-search-tabs" aria-label="Filtrar pesquisa">${[['all','Mensagens'],['files','Anexos'],['pins','Fixadas']].map(([k,label])=>`<button data-search-kind="${k}" type="button">${label}</button>`).join('')}</nav><div class="results" id="matches" aria-live="polite"></div><button id="channel-search-more" class="btn g" type="button" hidden>Ver mais resultados</button>`);
  $('#query').value=searchQuery;runChannelSearch();
 }
 async function runChannelSearch(more=false){
